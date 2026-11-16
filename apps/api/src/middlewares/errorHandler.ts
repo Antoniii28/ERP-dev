@@ -52,8 +52,22 @@ export const errorHandler = (
 ): void => {
   void _next;
 
-  const statusCode = error.statusCode ?? 500;
-  const publicMessage = statusCode >= 500 && process.env.NODE_ENV === 'production' ? 'Error interno del servidor' : (error.message || 'Error interno del servidor');
+  const persistenceError = error as Error & { code?: number; type?: string };
+  const statusCode =
+    persistenceError.code === 11000
+      ? 409
+      : error.name === 'CastError' ||
+          error.name === 'ValidationError' ||
+          persistenceError.type === 'entity.parse.failed'
+        ? 400
+        : (error.statusCode ?? 500);
+  if (persistenceError.code === 11000)
+    error = new Error('Ya existe un registro con ese identificador');
+  if (error.name === 'CastError') error = new Error('Identificador no válido');
+  const publicMessage =
+    statusCode >= 500 && process.env.NODE_ENV === 'production'
+      ? 'Error interno del servidor'
+      : error.message || 'Error interno del servidor';
 
   if (statusCode >= 500) {
     console.error(error);

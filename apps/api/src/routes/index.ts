@@ -1,5 +1,7 @@
 import { Router } from 'express';
 
+import { authenticate, requireAnyPermission } from '../middlewares/auth.js';
+import { operationLookups } from '../controllers/lookupController.js';
 import { authRouter } from './auth.js';
 import { branchesRouter } from './branches.js';
 import { companiesRouter } from './companies.js';
@@ -12,6 +14,30 @@ import { usersRouter } from './users.js';
 
 export const apiRouter = Router();
 
+apiRouter.get(
+  '/operations/lookups',
+  authenticate,
+  requireAnyPermission([
+    'customers.read',
+    'customers.create',
+    'customers.update',
+    'suppliers.read',
+    'suppliers.create',
+    'suppliers.update',
+    'products.read',
+    'products.create',
+    'products.update',
+    'inventory.read',
+    'inventory.update',
+    'sales.read',
+    'sales.create',
+    'purchases.read',
+    'purchases.create',
+    'finance.read',
+    'finance.create',
+  ]),
+  operationLookups,
+);
 apiRouter.use('/health', healthRouter);
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/users', usersRouter);

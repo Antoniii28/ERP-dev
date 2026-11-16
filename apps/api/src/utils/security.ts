@@ -1,55 +1,91 @@
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-
 import { env } from '../config/index.js';
 import { AuthenticationError } from '../middlewares/errorHandler.js';
 
 type TokenType = 'access' | 'refresh';
-export interface TokenPayload { sub: string; type: TokenType; exp: number; }
-
-const encode = (value: string): string => Buffer.from(value).toString('base64url');
-const sign = (input: string, secret: string): string => createHmac('sha256', secret).update(input).digest('base64url');
-
+export interface TokenPayload {
+  sub: string;
+  type: TokenType;
+  exp: number;
+  iat: number;
+  jti: string;
+  ver: number;
+  iss: string;
+  aud: string;
+}
+const encode = (value: string) => Buffer.from(value).toString('base64url');
+const sign = (input: string, secret: string) =>
+  createHmac('sha256', secret).update(input).digest('base64url');
 export const hashPassword = (password: string): string => {
   const salt = randomBytes(16).toString('hex');
-  return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
+  return salt + ':' + scryptSync(password, salt, 64).toString('hex');
 };
-
 export const verifyPassword = (password: string, stored: string): boolean => {
   const [salt, hash] = stored.split(':');
-  if (!salt || !hash) return false;
-  const expected = Buffer.from(hash, 'hex');
-  const actual = scryptSync(password, salt, expected.length);
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
+  if (!salt || !hash || !/^[a-f0-9]{128}$/.test(hash)) return false;
+  return timingSafeEqual(Buffer.from(hash, 'hex'), scryptSync(password, salt, 64));
 };
-
-export const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
-
-export const createToken = (sub: string, type: TokenType): string => {
-  const secret = type === 'access' ? env.JWT_SECRET : env.JWT_REFRESH_SECRET;
-  const ttl = type === 'access' ? 15 * 60 : 7 * 24 * 60 * 60;
+export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+export const createToken = (sub: string, type: TokenType, version = 0): string => {
+  const ttl = type === 'access' ? 900 : 604800;
+  const now = Math.floor(Date.now() / 1000);
   const header = encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const payload = encode(JSON.stringify({ sub, type, exp: Math.floor(Date.now() / 1000) + ttl }));
-  const unsigned = `${header}.${payload}`;
-  return `${unsigned}.${sign(unsigned, secret)}`;
+  const payload = encode(
+    JSON.stringify({
+      sub,
+      type,
+      exp: now + ttl,
+      iat: now,
+      jti: randomBytes(24).toString('base64url'),
+      ver: version,
+      iss: 'jafora-api',
+      aud: 'jafora-clients',
+    }),
+  );
+  const unsigned = header + '.' + payload;
+  return (
+    unsigned + '.' + sign(unsigned, type === 'access' ? env.JWT_SECRET : env.JWT_REFRESH_SECRET)
+  );
 };
-
 export const verifyToken = (token: string, expectedType: TokenType): TokenPayload => {
+  if (token.length > 8192) throw new AuthenticationError('Token inválido');
   const parts = token.split('.');
   if (parts.length !== 3) throw new AuthenticationError('Token inválido');
   const [header, payload, signature] = parts as [string, string, string];
-  const secret = expectedType === 'access' ? env.JWT_SECRET : env.JWT_REFRESH_SECRET;
-  const expected = sign(`${header}.${payload}`, secret);
-  const a = Buffer.from(signature);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) throw new AuthenticationError('Token inválido');
+  const expected = sign(
+    header + '.' + payload,
+    expectedType === 'access' ? env.JWT_SECRET : env.JWT_REFRESH_SECRET,
+  );
+  const a = Buffer.from(signature),
+    b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b))
+    throw new AuthenticationError('Token inválido');
   try {
-    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString()) as TokenPayload;
-    if (parsed.type !== expectedType || parsed.exp <= Math.floor(Date.now() / 1000) || !parsed.sub) {
+    const h = JSON.parse(Buffer.from(header, 'base64url').toString());
+    const p = JSON.parse(Buffer.from(payload, 'base64url').toString()) as TokenPayload;
+    const now = Math.floor(Date.now() / 1000);
+    if (
+      h.alg !== 'HS256' ||
+      h.typ !== 'JWT' ||
+      p.type !== expectedType ||
+      !Number.isSafeInteger(p.exp) ||
+      p.exp <= now ||
+      typeof p.sub !== 'string' ||
+      !p.sub ||
+      !Number.isSafeInteger(p.iat) ||
+      p.iat > now + 30 ||
+      p.exp <= p.iat ||
+      p.exp - p.iat > (expectedType === 'access' ? 900 : 604800) ||
+      typeof p.jti !== 'string' ||
+      p.jti.length < 20 ||
+      !Number.isSafeInteger(p.ver) ||
+      p.ver < 0 ||
+      p.iss !== 'jafora-api' ||
+      p.aud !== 'jafora-clients'
+    )
       throw new AuthenticationError('Token expirado o inválido');
-    }
-    return parsed;
-  } catch (error) {
-    if (error instanceof AuthenticationError) throw error;
+    return p;
+  } catch {
     throw new AuthenticationError('Token inválido');
   }
 };

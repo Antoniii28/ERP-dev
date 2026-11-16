@@ -5,7 +5,7 @@ type PasswordResetEmail = { to: string; name: string; resetUrl: string };
 export const sendPasswordResetEmail = async ({ to, name, resetUrl }: PasswordResetEmail) => {
   if (!env.RESEND_API_KEY) {
     if (env.NODE_ENV === 'production') throw new Error('RESEND_API_KEY no está configurada');
-    console.info(`Password reset URL for ${to}: ${resetUrl}`);
+    console.warn('Password reset email skipped: email provider not configured');
     return;
   }
 
@@ -42,6 +42,15 @@ export const sendPasswordResetEmail = async ({ to, name, resetUrl }: PasswordRes
   }
 };
 
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;',
-}[char] ?? char));
+const escapeHtml = (value: string) =>
+  value.replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;',
+      })[char] ?? char,
+  );

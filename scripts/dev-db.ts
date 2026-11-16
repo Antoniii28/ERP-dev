@@ -1,10 +1,8 @@
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 
 const start = async () => {
-  const mongo = await MongoMemoryServer.create({
-    instance: {
-      dbName: 'erp-test',
-    },
+  const mongo = await MongoMemoryReplSet.create({
+    replSet: { count: 1, dbName: 'erp-test' },
   });
 
   console.log(`Mongo Memory Server ready: ${mongo.getUri()}`);

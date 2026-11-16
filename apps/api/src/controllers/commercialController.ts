@@ -1,4 +1,4 @@
-import type { NextFunction,Response } from 'express';
+import type { NextFunction, Response } from 'express';
 import mongoose, { isValidObjectId } from 'mongoose';
 import { scopedCompanyId, type AuthRequest } from '../middlewares/auth.js';
 import { ValidationError } from '../middlewares/errorHandler.js';
@@ -11,12 +11,219 @@ import { PurchaseModel } from '../models/Purchase.js';
 import { SaleModel } from '../models/Sale.js';
 import { SupplierModel } from '../models/Supplier.js';
 import { writeAudit } from '../services/auditService.js';
+import { ensureActiveCompany } from '../services/authorizationService.js';
 
-const wrap=(fn:(req:AuthRequest,res:Response)=>Promise<void>)=>async(req:AuthRequest,res:Response,next:NextFunction)=>{try{await fn(req,res)}catch(e){next(e)}};
-const context=async(companyId:string,branchId:string)=>{if(!isValidObjectId(companyId)||!isValidObjectId(branchId)||!(await BranchModel.exists({_id:branchId,companyId,isActive:true})))throw new ValidationError('Empresa o sucursal no válida');};
-export const listSales=wrap(async(req,res)=>{const companyId=scopedCompanyId(req,req.query.companyId);const filter=companyId?{companyId}:{};res.json({success:true,data:await SaleModel.find(filter).populate('customerId','name').populate('branchId','name').populate('items.productId','name sku').sort({createdAt:-1}).lean(),message:'Ventas obtenidas'})});
-export const createSale=wrap(async(req,res)=>{req.body.companyId=scopedCompanyId(req,req.body.companyId);const {companyId,branchId,customerId,productId,quantity}=req.body;await context(companyId,branchId);if(customerId&&!(await CustomerModel.exists({_id:customerId,companyId,isActive:true})))throw new ValidationError('Cliente no válido');const product=await ProductModel.findOne({_id:productId,companyId,isActive:true}).lean();if(!product)throw new ValidationError('Producto no válido');const session=await mongoose.startSession();try{let sale: InstanceType<typeof SaleModel> | undefined;await session.withTransaction(async()=>{const stock=await InventoryModel.findOneAndUpdate({branchId,productId,companyId,quantity:{$gte:quantity}},{$inc:{quantity:-quantity}},{new:true,session});if(!stock)throw new ValidationError('Existencia insuficiente');const total=product.price*quantity;const [createdSale]=await SaleModel.create([{companyId,branchId,customerId:customerId||null,items:[{productId,quantity,unitPrice:product.price,subtotal:total}],total}],{session});if(!createdSale)throw new Error('La transacción no devolvió la venta creada');sale=createdSale;await FinanceEntryModel.create([{companyId,branchId,type:'income',category:'Venta',description:`Venta ${createdSale._id}`,amount:total,sourceType:'sale',sourceId:createdSale._id}],{session});});if(!sale)throw new Error('La transacción no devolvió la venta creada');await writeAudit({actorId:req.auth!.userId,companyId,action:'sale.create',entityType:'Sale',entityId:sale._id,metadata:{branchId,total:sale.total}});res.status(201).json({success:true,data:sale,message:'Venta registrada'});}finally{await session.endSession();}});
-export const listPurchases=wrap(async(req,res)=>{const companyId=scopedCompanyId(req,req.query.companyId);const filter=companyId?{companyId}:{};res.json({success:true,data:await PurchaseModel.find(filter).populate('supplierId','name').populate('branchId','name').populate('items.productId','name sku').sort({createdAt:-1}).lean(),message:'Compras obtenidas'})});
-export const createPurchase=wrap(async(req,res)=>{req.body.companyId=scopedCompanyId(req,req.body.companyId);const {companyId,branchId,supplierId,productId,quantity,unitCost}=req.body;await context(companyId,branchId);if(supplierId&&!(await SupplierModel.exists({_id:supplierId,companyId,isActive:true})))throw new ValidationError('Proveedor no válido');if(!(await ProductModel.exists({_id:productId,companyId,isActive:true})))throw new ValidationError('Producto no válido');const total=unitCost*quantity;const session=await mongoose.startSession();try{let purchase: InstanceType<typeof PurchaseModel> | undefined;await session.withTransaction(async()=>{const [createdPurchase]=await PurchaseModel.create([{companyId,branchId,supplierId:supplierId||null,items:[{productId,quantity,unitCost,subtotal:total}],total}],{session});if(!createdPurchase)throw new Error('La transacción no devolvió la compra creada');purchase=createdPurchase;await InventoryModel.findOneAndUpdate({branchId,productId,companyId},{$set:{companyId,branchId,productId},$inc:{quantity}},{upsert:true,new:true,runValidators:true,session,setDefaultsOnInsert:true});await FinanceEntryModel.create([{companyId,branchId,type:'expense',category:'Compra',description:`Compra ${createdPurchase._id}`,amount:total,sourceType:'purchase',sourceId:createdPurchase._id}],{session});});if(!purchase)throw new Error('La transacción no devolvió la compra creada');await writeAudit({actorId:req.auth!.userId,companyId,action:'purchase.create',entityType:'Purchase',entityId:purchase._id,metadata:{branchId,total:purchase.total}});res.status(201).json({success:true,data:purchase,message:'Compra registrada'});}finally{await session.endSession();}});
-export const listFinance=wrap(async(req,res)=>{const companyId=scopedCompanyId(req,req.query.companyId);const filter=companyId?{companyId}:{};const data=await FinanceEntryModel.find(filter).populate('branchId','name').sort({createdAt:-1}).lean();const income=data.filter(x=>x.type==='income').reduce((a,x)=>a+x.amount,0);const expense=data.filter(x=>x.type==='expense').reduce((a,x)=>a+x.amount,0);res.json({success:true,data:{entries:data,summary:{income,expense,balance:income-expense}},message:'Finanzas obtenidas'})});
-export const createFinanceEntry=wrap(async(req,res)=>{req.body.companyId=scopedCompanyId(req,req.body.companyId);await context(req.body.companyId,req.body.branchId);const item=await FinanceEntryModel.create({...req.body,sourceType:'manual'});await writeAudit({actorId:req.auth!.userId,companyId:req.body.companyId,action:'finance.manual.create',entityType:'FinanceEntry',entityId:item._id,metadata:{branchId:req.body.branchId,type:item.type,amount:item.amount}});res.status(201).json({success:true,data:item,message:'Movimiento registrado'})});
+const wrap =
+  (fn: (req: AuthRequest, res: Response) => Promise<void>) =>
+  async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      await fn(req, res);
+    } catch (e) {
+      next(e);
+    }
+  };
+const context = async (companyId: string, branchId: string) => {
+  if (!isValidObjectId(companyId) || !isValidObjectId(branchId))
+    throw new ValidationError('Empresa o sucursal no válida');
+  await ensureActiveCompany(companyId);
+  if (!(await BranchModel.exists({ _id: branchId, companyId, isActive: true })))
+    throw new ValidationError('Sucursal no válida');
+};
+const filterFor = (req: AuthRequest) => {
+  const companyId = scopedCompanyId(req, req.query.companyId);
+  return companyId ? { companyId } : {};
+};
+const money = (amount: number) => {
+  const cents = Math.round(amount * 100);
+  if (!Number.isSafeInteger(cents)) throw new ValidationError('Importe fuera de rango');
+  return cents / 100;
+};
+
+export const listSales = wrap(async (req, res) => {
+  const data = await SaleModel.find(filterFor(req))
+    .populate('customerId', 'name')
+    .populate('branchId', 'name')
+    .populate('items.productId', 'name sku')
+    .sort({ createdAt: -1 })
+    .lean();
+  res.json({ success: true, data, message: 'Ventas obtenidas' });
+});
+export const createSale = wrap(async (req, res) => {
+  const companyId = scopedCompanyId(req, req.body.companyId)!;
+  const { branchId, customerId, productId, quantity } = req.body;
+  await context(companyId, branchId);
+  if (
+    customerId &&
+    (!isValidObjectId(customerId) ||
+      !(await CustomerModel.exists({ _id: customerId, companyId, isActive: true })))
+  )
+    throw new ValidationError('Cliente no válido');
+  if (!isValidObjectId(productId)) throw new ValidationError('Producto no válido');
+  const product = await ProductModel.findOne({ _id: productId, companyId, isActive: true }).lean();
+  if (!product) throw new ValidationError('Producto no válido');
+  const sale = await mongoose.connection.transaction(async (session) => {
+    const stock = await InventoryModel.findOneAndUpdate(
+      { branchId, productId, companyId, quantity: { $gte: quantity } },
+      { $inc: { quantity: -quantity } },
+      { returnDocument: 'after', session },
+    );
+    if (!stock) throw new ValidationError('Existencia insuficiente');
+    const total = money(product.price * quantity);
+    const [created] = await SaleModel.create(
+      [
+        {
+          companyId,
+          branchId,
+          customerId: customerId || null,
+          items: [{ productId, quantity, unitPrice: product.price, subtotal: total }],
+          total,
+        },
+      ],
+      { session },
+    );
+    if (!created) throw new Error('No se pudo crear la venta');
+    await FinanceEntryModel.create(
+      [
+        {
+          companyId,
+          branchId,
+          type: 'income',
+          category: 'Venta',
+          description: 'Venta ' + created._id,
+          amount: total,
+          sourceType: 'sale',
+          sourceId: created._id,
+        },
+      ],
+      { session },
+    );
+    await writeAudit(
+      {
+        actorId: req.auth!.userId,
+        companyId,
+        action: 'sale.create',
+        entityType: 'Sale',
+        entityId: created._id,
+        metadata: { branchId, total },
+      },
+      session,
+    );
+    return created;
+  });
+  res.status(201).json({ success: true, data: sale, message: 'Venta registrada' });
+});
+export const listPurchases = wrap(async (req, res) => {
+  const data = await PurchaseModel.find(filterFor(req))
+    .populate('supplierId', 'name')
+    .populate('branchId', 'name')
+    .populate('items.productId', 'name sku')
+    .sort({ createdAt: -1 })
+    .lean();
+  res.json({ success: true, data, message: 'Compras obtenidas' });
+});
+export const createPurchase = wrap(async (req, res) => {
+  const companyId = scopedCompanyId(req, req.body.companyId)!;
+  const { branchId, supplierId, productId, quantity, unitCost } = req.body;
+  await context(companyId, branchId);
+  if (
+    supplierId &&
+    (!isValidObjectId(supplierId) ||
+      !(await SupplierModel.exists({ _id: supplierId, companyId, isActive: true })))
+  )
+    throw new ValidationError('Proveedor no válido');
+  if (
+    !isValidObjectId(productId) ||
+    !(await ProductModel.exists({ _id: productId, companyId, isActive: true }))
+  )
+    throw new ValidationError('Producto no válido');
+  const purchase = await mongoose.connection.transaction(async (session) => {
+    const total = money(unitCost * quantity);
+    const [created] = await PurchaseModel.create(
+      [
+        {
+          companyId,
+          branchId,
+          supplierId: supplierId || null,
+          items: [{ productId, quantity, unitCost, subtotal: total }],
+          total,
+        },
+      ],
+      { session },
+    );
+    if (!created) throw new Error('No se pudo crear la compra');
+    await InventoryModel.findOneAndUpdate(
+      { branchId, productId, companyId },
+      { $set: { companyId, branchId, productId }, $inc: { quantity } },
+      { upsert: true, returnDocument: 'after', runValidators: true, session },
+    );
+    await FinanceEntryModel.create(
+      [
+        {
+          companyId,
+          branchId,
+          type: 'expense',
+          category: 'Compra',
+          description: 'Compra ' + created._id,
+          amount: total,
+          sourceType: 'purchase',
+          sourceId: created._id,
+        },
+      ],
+      { session },
+    );
+    await writeAudit(
+      {
+        actorId: req.auth!.userId,
+        companyId,
+        action: 'purchase.create',
+        entityType: 'Purchase',
+        entityId: created._id,
+        metadata: { branchId, total },
+      },
+      session,
+    );
+    return created;
+  });
+  res.status(201).json({ success: true, data: purchase, message: 'Compra registrada' });
+});
+export const listFinance = wrap(async (req, res) => {
+  const entries = await FinanceEntryModel.find(filterFor(req))
+    .populate('branchId', 'name')
+    .sort({ createdAt: -1 })
+    .lean();
+  const income = money(
+    entries.filter((x) => x.type === 'income').reduce((a, x) => a + x.amount, 0),
+  );
+  const expense = money(
+    entries.filter((x) => x.type === 'expense').reduce((a, x) => a + x.amount, 0),
+  );
+  res.json({
+    success: true,
+    data: { entries, summary: { income, expense, balance: money(income - expense) } },
+    message: 'Finanzas obtenidas',
+  });
+});
+export const createFinanceEntry = wrap(async (req, res) => {
+  const companyId = scopedCompanyId(req, req.body.companyId)!;
+  await context(companyId, req.body.branchId);
+  const item = await mongoose.connection.transaction(async (session) => {
+    const [entry] = await FinanceEntryModel.create(
+      [{ ...req.body, companyId, amount: money(req.body.amount), sourceType: 'manual' }],
+      { session },
+    );
+    if (!entry) throw new Error('No se pudo crear el movimiento');
+    await writeAudit(
+      {
+        actorId: req.auth!.userId,
+        companyId,
+        action: 'finance.manual.create',
+        entityType: 'FinanceEntry',
+        entityId: entry._id,
+        metadata: { branchId: entry.branchId, type: entry.type, amount: entry.amount },
+      },
+      session,
+    );
+    return entry;
+  });
+  res.status(201).json({ success: true, data: item, message: 'Movimiento registrado' });
+});

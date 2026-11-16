@@ -1,42 +1,96 @@
 import type { NextFunction, Response } from 'express';
 import { isValidObjectId } from 'mongoose';
-
 import type { AuthRequest } from '../middlewares/auth.js';
 import { AuthorizationError, ValidationError } from '../middlewares/errorHandler.js';
 import { RoleModel } from '../models/Role.js';
 import { writeAudit } from '../services/auditService.js';
+import {
+  assertDelegable,
+  ensureActiveCompany,
+  isPlatformAdmin,
+} from '../services/authorizationService.js';
 
 export const listRoles = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const roles = await RoleModel.find({ isActive: true, ...(req.auth?.companyId ? { $or: [{ companyId: req.auth.companyId }, { companyId: null }] } : {}) }).lean();
+    const roles = await RoleModel.find(
+      req.auth?.companyId ? { companyId: req.auth.companyId } : {},
+    ).lean();
     res.json({ success: true, data: roles, message: 'Roles obtenidos' });
-  } catch (e) { next(e); }
+  } catch (e) {
+    next(e);
+  }
 };
-
 export const createRole = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const { name, description = '', permissions = [] } = req.body;
-    const companyId = req.auth?.companyId ?? null;
+    const actor = req.auth!;
+    const { name, description = '' } = req.body;
+    const permissions: string[] = req.body.permissions ?? [];
+    if (actor.companyId && req.body.companyId && actor.companyId !== req.body.companyId)
+      throw new AuthorizationError();
+    const companyId = actor.companyId ?? req.body.companyId ?? null;
+    if (companyId && !isValidObjectId(companyId)) throw new ValidationError('Empresa no válida');
+    await ensureActiveCompany(companyId ?? undefined);
+    assertDelegable(actor, permissions);
+    if (companyId && permissions.includes('*'))
+      throw new AuthorizationError('El permiso global está reservado a la plataforma');
+    if (!companyId && !isPlatformAdmin(actor)) throw new AuthorizationError();
     if (await RoleModel.exists({ name, companyId })) throw new ValidationError('El rol ya existe');
-    const role = await RoleModel.create({ name, description, permissions, companyId });
-    await writeAudit({actorId:req.auth!.userId,companyId:req.auth?.companyId,action:'role.create',entityType:'Role',entityId:role._id,metadata:{name:role.name}}); res.status(201).json({ success: true, data: role, message: 'Rol creado' });
-  } catch (e) { next(e); }
+    const role = await RoleModel.create({
+      name,
+      description,
+      permissions: [...new Set(permissions)],
+      companyId,
+    });
+    await writeAudit({
+      actorId: actor.userId,
+      companyId,
+      action: 'role.create',
+      entityType: 'Role',
+      entityId: role._id,
+    });
+    res.status(201).json({ success: true, data: role, message: 'Rol creado' });
+  } catch (e) {
+    next(e);
+  }
 };
-
 export const updateRole = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
+    const actor = req.auth!;
     if (!isValidObjectId(req.params.id)) throw new ValidationError('Rol no válido');
-    if (req.auth?.companyId && await RoleModel.exists({ _id: req.params.id, companyId: null })) throw new AuthorizationError('Los roles globales solo pueden modificarse desde la administración de plataforma');
+    const filter = {
+      _id: req.params.id,
+      ...(actor.companyId ? { companyId: actor.companyId } : {}),
+    };
+    const target = await RoleModel.findOne(filter).lean();
+    if (!target) throw new AuthorizationError('Rol no accesible');
+    assertDelegable(actor, target.permissions);
+    const permissions = req.body.permissions ?? target.permissions;
+    assertDelegable(actor, permissions);
+    if (target.companyId && permissions.includes('*'))
+      throw new AuthorizationError('El permiso global está reservado a la plataforma');
+    if (
+      req.body.companyId !== undefined &&
+      req.body.companyId !== (target.companyId ? String(target.companyId) : null)
+    )
+      throw new AuthorizationError('La empresa del rol no se puede reasignar');
     const updates: Record<string, unknown> = {};
-    for (const key of ['name', 'description', 'permissions', 'isActive'] as const) {
+    for (const key of ['name', 'description', 'permissions', 'isActive'] as const)
       if (req.body[key] !== undefined) updates[key] = req.body[key];
-    }
-    const companyId = req.auth?.companyId ?? null;
-    if (req.body.name !== undefined && await RoleModel.exists({ name: req.body.name, companyId, _id: { $ne: req.params.id } })) {
-      throw new ValidationError('El rol ya existe');
-    }
-    const role = await RoleModel.findOneAndUpdate({ _id: req.params.id, companyId }, updates, { new: true }).lean();
-    if (!role) throw new ValidationError('El rol no existe');
-    await writeAudit({actorId:req.auth!.userId,companyId:req.auth?.companyId,action:'role.update',entityType:'Role',entityId:String(req.params.id),metadata:{fields:Object.keys(updates)}}); res.json({ success: true, data: role, message: 'Rol actualizado' });
-  } catch (e) { next(e); }
+    const role = await RoleModel.findOneAndUpdate(
+      filter,
+      { $set: updates },
+      { returnDocument: 'after', runValidators: true },
+    ).lean();
+    await writeAudit({
+      actorId: actor.userId,
+      companyId: target.companyId ? String(target.companyId) : null,
+      action: 'role.update',
+      entityType: 'Role',
+      entityId: target._id,
+      metadata: { fields: Object.keys(updates) },
+    });
+    res.json({ success: true, data: role, message: 'Rol actualizado' });
+  } catch (e) {
+    next(e);
+  }
 };

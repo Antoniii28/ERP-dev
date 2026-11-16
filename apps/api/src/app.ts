@@ -14,8 +14,11 @@ app.disable('x-powered-by');
 
 app.use(
   cors({
-    origin: env.CORS_ORIGINS.split(',').map((origin: string) => origin.trim()).filter(Boolean),
+    origin: env.CORS_ORIGINS.split(',')
+      .map((origin: string) => origin.trim())
+      .filter(Boolean),
     credentials: true,
+    exposedHeaders: ['Content-Disposition'],
   }),
 );
 

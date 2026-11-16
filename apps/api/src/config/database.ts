@@ -17,14 +17,17 @@ export const connectDatabase = async (): Promise<void> => {
       serverSelectionTimeoutMS: 10_000,
     });
 
-    console.log('MongoDB Atlas connected successfully.');
+    console.warn('MongoDB connected successfully.');
   } catch (error) {
-    console.error('MongoDB connection failed. Verify MONGODB_URI, Atlas Network Access, and database user credentials.');
+    console.error(
+      'MongoDB connection failed. Verify MONGODB_URI, Atlas Network Access, and database user credentials.',
+    );
     throw error;
   }
 };
 
-export const getDatabaseStatus = (): 'connected' | 'connecting' | 'disconnected' | 'disconnecting' => {
+export const getDatabaseStatus = ():
+  'connected' | 'connecting' | 'disconnected' | 'disconnecting' => {
   switch (mongoose.connection.readyState) {
     case 1:
       return 'connected';

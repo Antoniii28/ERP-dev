@@ -507,3 +507,8 @@ Después de leer este documento y revisar el repositorio, responde al usuario co
 **La prioridad es proteger la integridad del proyecto y avanzar con evidencia.** No buscamos producir muchos cambios; buscamos que cada cambio sea necesario, pequeño, probado, trazable y compatible con lo que ya funciona.
 
 Si el código contradice este documento, inspecciona y reporta la discrepancia. El código actual, la configuración real, las pruebas ejecutadas y las decisiones explícitas más recientes del responsable prevalecen sobre cualquier dato histórico de este archivo. Actualiza este documento cuando una decisión importante cambie, una tarea quede cerrada o se descubra un hecho que afecte futuras sesiones.
+
+
+## 15. Desarrollo autorizado — 2026-11-16
+
+Se autorizó desarrollo integral en fases para zapatería, incluyendo cambios de código, dependencias y modelos con diseño previo. Rama: `feature/shoe-store-stabilization`, creada desde baseline remota dcb9ca73. No modificar main, datos reales ni desplegar producción. Véanse `docs/qa/development-progress.md` y `docs/architecture/shoe-store-design.md`. La Fase 1 debe cerrar seguridad antes de habilitar funciones dependientes.

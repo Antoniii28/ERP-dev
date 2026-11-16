@@ -1,0 +1,47 @@
+# JAFORA ERP — implementación para zapatería
+
+Fecha de inicio: 2026-11-16.
+
+## Autorización y baseline
+
+El responsable autorizó correcciones y desarrollo integral en fases, con pruebas aisladas y commits incrementales. No se autorizaron cambios de datos reales ni despliegue productivo.
+Se revisaron los 13 commits remotos y se creó `feature/shoe-store-stabilization` desde `dcb9ca73e277f0eede6bd10e5714de62e5d2e25d`. La rama local baseline original y main no fueron modificadas. Se preservaron ambos APK sin seguimiento.
+
+## Fase 1 — en curso
+
+Implementado:
+
+- Asignación explícita de empresa desde plataforma y herencia de empresa en administración tenant.
+- Roles empresariales sin herencia del administrador global; delegación limitada por permisos del actor.
+- Rechazo de cuentas globales no administradoras y de empresas inactivas.
+- Roles inactivos excluidos de los permisos efectivos.
+- JWT con identificador aleatorio, versión de sesión, emisor, audiencia y validación estricta.
+- Rotación refresh por comparación y actualización atómica; revocación por logout/cambio de contraseña.
+- Reset de contraseña con consumo atómico y revocación de sesiones.
+- Protección de origen en endpoints de autenticación y secreto de bootstrap en producción.
+- Auditoría de compras, ventas, finanzas manuales y ajuste de inventario dentro de su transacción.
+- Catálogos mínimos de operación para no exigir permisos administrativos a vendedores.
+- Formularios de usuarios con empresa explícita y múltiples roles, y de roles con alcance empresarial.
+- Typecheck móvil incorporado al gate raíz; corrección de estilos inexistentes detectados por él.
+- Secretos aleatorios en desarrollo cuando no se configuran; no se imprimen enlaces de recuperación.
+- MongoDB efímero de desarrollo usa replica set para soportar transacciones.
+
+## Evidencia ejecutada
+
+- Suite inicial tras primeros cambios: 38/38 pruebas, 5 archivos, PASS.
+- Se añadieron regresiones posteriores de auditoría, origen, revocación administrativa y stock 10→30→25: pendientes de la siguiente ejecución.
+- Typecheck detectó dos estilos móviles inexistentes que el gate antiguo omitía; fueron implementados y su revalidación está en curso.
+- Actualización controlada de dependencias en curso; no se ejecutó audit fix.
+
+## Compatibilidad y pendientes
+
+Los JWT anteriores carecen de la nueva versión y deben rechazarse: será necesario volver a iniciar sesión al desplegar. No hay migración automática de usuarios globales heredados; requieren asignación administrativa explícita y roles apropiados.
+La entrega real de correo y los binarios Android necesitan validación externa.
+No se considera terminada la fase hasta repetir tipos, lint, pruebas, build y auditoría de dependencias.
+
+## Checkpoint de seguridad
+- PASS: 45/45 pruebas unitarias e integración, cinco archivos.
+- PASS: 6/6 E2E de escritorio y móvil Web, con API y MongoDB efímeros.
+- PASS: build Web Vite 8.3.8 y typecheck con móvil incluido en la última ejecución.
+- PASS: lint sin errores ni advertencias en la última ejecución.
+- La actualización de Expo 57 a 58 está en curso para retirar tres vulnerabilidades altas transitivas; la Fase 1 permanece abierta hasta su revalidación.
