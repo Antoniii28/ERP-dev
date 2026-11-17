@@ -1,7 +1,17 @@
+import { CatalogStockModule } from '../components/CatalogStockModule';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator } from 'react-native';
-import { apiGet, can, login, logout, restoreSession, type MobileUser } from '../lib/api';
+import {
+  apiGet,
+  ApiError,
+  can,
+  clearSession,
+  login,
+  logout,
+  restoreSession,
+  type MobileUser,
+} from '../lib/api';
 type MobileListItem = {
   _id?: string;
   id?: string;
@@ -14,12 +24,16 @@ type MobileListItem = {
   isActive?: boolean;
   quantity?: number;
   total?: number;
+  status?: string;
+  refundedTotal?: number;
   productId?: { name?: string; sku?: string };
   branchId?: { name?: string };
   customerId?: { name?: string };
   items?: Array<{
     productId?: { name?: string; sku?: string };
     quantity?: number;
+    sku?: string;
+    label?: string;
   }>;
 };
 
@@ -48,10 +62,19 @@ export default function LoginScreen() {
   const [moduleError, setModuleError] = useState('');
   const [moduleItems, setModuleItems] = useState<MobileListItem[]>([]);
 
+  const expireSession = useCallback(() => {
+    setUser(null);
+    setActiveModule(null);
+    setMessage('Tu sesión expiró. Inicia sesión nuevamente.');
+    void clearSession().catch(() => undefined);
+  }, []);
   useEffect(() => {
     restoreSession()
       .then(setUser)
-      .catch(() => setUser(null))
+      .catch((error) => {
+        setUser(null);
+        setMessage(error instanceof Error ? error.message : 'No fue posible restaurar la sesión');
+      })
       .finally(() => setRestoring(false));
   }, []);
 
@@ -61,6 +84,9 @@ export default function LoginScreen() {
       ['Usuarios', 'users.read'],
       ['Empresas', 'companies.read'],
       ['Productos', 'products.read'],
+      ['Calzado y variantes', 'products.read'],
+      ['Existencias por sucursal', 'inventory.read'],
+      ['Compras', 'purchases.read'],
       ['Clientes', 'customers.read'],
       ['Proveedores', 'suppliers.read'],
       ['Inventario', 'inventory.read'],
@@ -81,6 +107,7 @@ export default function LoginScreen() {
       Proveedores: '/suppliers',
       Inventario: '/inventory',
       Ventas: '/sales',
+      Compras: '/purchases',
     };
     const path = paths[module];
     if (!path) return;
@@ -89,6 +116,10 @@ export default function LoginScreen() {
       const data = await apiGet<MobileListItem[]>(path);
       setModuleItems(Array.isArray(data) ? data : []);
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'unauthorized') {
+        expireSession();
+        return;
+      }
       setModuleError(
         error instanceof Error ? error.message : 'No fue posible consultar el módulo.',
       );
@@ -135,6 +166,16 @@ export default function LoginScreen() {
   if (user) {
     const displayName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.username;
 
+    if (activeModule === 'Calzado y variantes' || activeModule === 'Existencias por sucursal') {
+      return (
+        <CatalogStockModule
+          user={user}
+          mode={activeModule === 'Calzado y variantes' ? 'catalog' : 'stock'}
+          onBack={() => setActiveModule(null)}
+          onUnauthorized={expireSession}
+        />
+      );
+    }
     if (activeModule) {
       const integrated = [
         'Usuarios',
@@ -144,6 +185,7 @@ export default function LoginScreen() {
         'Proveedores',
         'Inventario',
         'Ventas',
+        'Compras',
       ].includes(activeModule);
       return (
         <View style={styles.screen}>
@@ -182,9 +224,10 @@ export default function LoginScreen() {
                   const title =
                     activeModule === 'Inventario'
                       ? item.productId?.name || item.productId?.sku || `Existencia ${index + 1}`
-                      : activeModule === 'Ventas'
+                      : activeModule === 'Ventas' || activeModule === 'Compras'
                         ? item.customerId?.name ||
-                          `Venta ${String(item._id || item.id || index + 1).slice(-6)}`
+                          (activeModule === 'Ventas' ? 'Venta ' : 'Compra ') +
+                            String(item._id || item.id || index + 1).slice(-6)
                         : item.name ||
                           item.username ||
                           item.sku ||
@@ -193,8 +236,8 @@ export default function LoginScreen() {
                   const detail =
                     activeModule === 'Inventario'
                       ? `${item.productId?.sku || 'Sin SKU'} · ${item.branchId?.name || 'Sin sucursal'} · Existencia: ${item.quantity ?? 0}`
-                      : activeModule === 'Ventas'
-                        ? `${item.branchId?.name || 'Sin sucursal'} · ${saleItem?.productId?.name || saleItem?.productId?.sku || 'Producto'} x${saleItem?.quantity ?? 0} · Total: ${Number(item.total ?? 0).toFixed(2)}`
+                      : activeModule === 'Ventas' || activeModule === 'Compras'
+                        ? `${item.branchId?.name || 'Sin sucursal'} · ${saleItem?.label || saleItem?.sku || saleItem?.productId?.name || saleItem?.productId?.sku || 'Producto'} x${saleItem?.quantity ?? 0} · Original: ${Number(item.total ?? 0).toFixed(2)} · Neto: ${Number(item.status === 'cancelled' ? 0 : (item.total ?? 0) - (item.refundedTotal ?? 0)).toFixed(2)} · ${item.status ?? 'Sin estado'} · ${item.items?.length ?? 0} línea(s)`
                         : item.email ||
                           item.phone ||
                           item.sku ||
@@ -237,7 +280,13 @@ export default function LoginScreen() {
                   style={({ pressed }) => [styles.moduleChip, pressed && styles.modulePressed]}
                   onPress={() => openModule(module)}
                 >
-                  <Text style={styles.moduleText}>{module}</Text>
+                  <Text style={styles.moduleText}>
+                    {module === 'Inventario'
+                      ? 'Inventario de productos anteriores'
+                      : module === 'Productos'
+                        ? 'Productos anteriores'
+                        : module}
+                  </Text>
                   <Text style={styles.moduleArrow}>›</Text>
                 </Pressable>
               ))}
@@ -251,9 +300,22 @@ export default function LoginScreen() {
               style={styles.logoutButton}
               onPress={async () => {
                 setLoading(true);
-                await logout();
-                setUser(null);
-                setLoading(false);
+                try {
+                  const result = await logout();
+                  setMessage(
+                    result.revoked
+                      ? 'Sesión cerrada.'
+                      : 'Sesión local cerrada. No se pudo confirmar el cierre en el servidor; verifica tu conexión.',
+                  );
+                } catch {
+                  setMessage(
+                    'No fue posible limpiar el almacenamiento de la sesión. Reintenta el cierre al recuperar acceso al dispositivo.',
+                  );
+                } finally {
+                  setUser(null);
+                  setActiveModule(null);
+                  setLoading(false);
+                }
               }}
               disabled={loading}
             >

@@ -37,3 +37,6 @@ test-results/
 .playwright-cli/
 
 apps/mobile/dist-*/
+
+# Isolated Android QA device and artifacts
+.qa-android/

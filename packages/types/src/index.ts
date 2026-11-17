@@ -93,3 +93,17 @@ export interface PagedResult<T> {
   page: number;
   limit: number;
 }
+
+/** Current stock; inactive/orphan holdings remain visible for reconciliation. */
+export interface InventoryBalance {
+  productId?: Id;
+  variantId?: Id;
+  sku: string;
+  label: string;
+  barcode?: string | null;
+  quantity: number;
+  minStock: number;
+  isActive: boolean;
+  price?: number;
+  cost?: number;
+}

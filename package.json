@@ -18,7 +18,7 @@
     "dev:mobile": "npm run start --workspace @erp/mobile",
     "db:memory": "tsx scripts/dev-db.ts",
     "build": "npm run build --workspaces --if-present",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tests/e2e/tsconfig.json && npm run typecheck --workspaces --if-present",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tests/e2e/tsconfig.json && tsc -p tests/mobile/tsconfig.json && npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -29,7 +29,9 @@
     "dev:memory": "npm run db:memory",
     "test:serve": "tsx scripts/test-server.ts",
     "test:e2e": "playwright test",
-    "bundle:android": "npm exec --workspace @erp/mobile -- expo export --platform android"
+    "bundle:android": "npm exec --workspace @erp/mobile -- expo export --platform android",
+    "mobile:prepare:qa": "tsx scripts/prepare-android-qa.ts",
+    "mobile:build:qa": "tsx scripts/prepare-android-qa.ts --build"
   },
   "devDependencies": {
     "@erp/constants": "*",

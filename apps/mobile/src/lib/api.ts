@@ -1,8 +1,7 @@
 import { sessionStore } from '../services/sessionStore';
 
 export const API_URL =
-  process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') ??
-  'https://jafora-api.onrender.com/api/v1';
+  process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') ?? 'https://jafora-api.onrender.com/api/v1';
 
 const REQUEST_TIMEOUT_MS = 15000;
 
@@ -37,6 +36,7 @@ export type ApiErrorCode =
   | 'not_found'
   | 'rate_limited'
   | 'server'
+  | 'session_changed'
   | 'unknown';
 
 export class ApiError extends Error {
@@ -52,6 +52,17 @@ export class ApiError extends Error {
 
 let accessToken: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
+let sessionEpoch = 0;
+let storageMutation: Promise<void> = Promise.resolve();
+const assertEpoch = (epoch: number) => {
+  if (epoch !== sessionEpoch)
+    throw new ApiError('La sesión cambió. Repite la consulta.', 'session_changed');
+};
+const mutateStorage = (run: () => Promise<void>) => {
+  const pending = storageMutation.catch(() => undefined).then(run);
+  storageMutation = pending.catch(() => undefined);
+  return pending;
+};
 
 const codeForStatus = (status: number): ApiErrorCode => {
   if (status === 401) return 'unauthorized';
@@ -99,56 +110,83 @@ const fetchWithTimeout = async (url: string, init: RequestInit = {}) => {
   }
 };
 
-const saveSession = async (session: SessionResponse) => {
-  accessToken = session.accessToken;
-  await sessionStore.saveTokens(session.accessToken, session.refreshToken);
+const saveSession = async (session: SessionResponse, epoch = sessionEpoch) => {
+  if (
+    !session ||
+    typeof session.accessToken !== 'string' ||
+    !session.accessToken ||
+    session.accessToken.length > 8192 ||
+    !session.user ||
+    typeof session.user.id !== 'string' ||
+    !Array.isArray(session.user.roles) ||
+    (session.refreshToken !== undefined &&
+      (typeof session.refreshToken !== 'string' ||
+        !session.refreshToken ||
+        session.refreshToken.length > 8192))
+  ) {
+    throw new ApiError('Respuesta de sesión no válida. Inicia sesión nuevamente.', 'server', 502);
+  }
+  await mutateStorage(async () => {
+    assertEpoch(epoch);
+    await sessionStore.saveTokens(session.accessToken, session.refreshToken);
+    assertEpoch(epoch);
+    accessToken = session.accessToken;
+  });
 };
 
 export const clearSession = async () => {
+  sessionEpoch++;
   accessToken = null;
-  await sessionStore.clear();
+  refreshInFlight = null;
+  await mutateStorage(() => sessionStore.clear());
 };
 
 const refreshAccessToken = async (): Promise<boolean> => {
   if (refreshInFlight) return refreshInFlight;
-
-  refreshInFlight = (async () => {
+  const epoch = sessionEpoch;
+  const pending = (async () => {
     const refreshToken = await sessionStore.getRefreshToken();
+    assertEpoch(epoch);
     if (!refreshToken) {
       await clearSession();
       return false;
     }
-
-    try {
-      const response = await fetchWithTimeout(`${API_URL}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-JAFORA-Client': 'mobile' },
-        body: JSON.stringify({ refreshToken }),
-      });
-
-      if (!response.ok) {
+    const response = await fetchWithTimeout(API_URL + '/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-JAFORA-Client': 'mobile' },
+      body: JSON.stringify({ refreshToken }),
+    });
+    assertEpoch(epoch);
+    if (!response.ok) {
+      if ([400, 401, 403].includes(response.status)) {
         await clearSession();
         return false;
       }
-
-      const envelope = await parse<SessionResponse>(response);
-      await saveSession(envelope.data);
-      return true;
-    } catch {
-      await clearSession();
-      return false;
+      throw new ApiError(
+        fallbackMessage(response.status),
+        codeForStatus(response.status),
+        response.status,
+      );
     }
+    const envelope = await parse<SessionResponse>(response);
+    await saveSession(envelope.data, epoch);
+    return true;
   })();
-
+  refreshInFlight = pending;
   try {
-    return await refreshInFlight;
+    return await pending;
   } finally {
-    refreshInFlight = null;
+    if (refreshInFlight === pending) refreshInFlight = null;
   }
 };
 
 const authorizedRequest = async (path: string, init: RequestInit = {}, retry401 = true) => {
-  if (!accessToken) accessToken = await sessionStore.getAccessToken();
+  const epoch = sessionEpoch;
+  if (!accessToken) {
+    const stored = await sessionStore.getAccessToken();
+    assertEpoch(epoch);
+    accessToken = stored;
+  }
   if (!accessToken) throw new ApiError('Tu sesión no está disponible.', 'unauthorized', 401);
 
   const headers = new Headers(init.headers);
@@ -156,9 +194,14 @@ const authorizedRequest = async (path: string, init: RequestInit = {}, retry401 
 
   const response = await fetchWithTimeout(`${API_URL}${path}`, { ...init, headers });
 
+  assertEpoch(epoch);
   if (response.status === 401 && retry401) {
     const refreshed = await refreshAccessToken();
-    if (refreshed) return authorizedRequest(path, init, false);
+    if (refreshed) {
+      assertEpoch(epoch);
+      return authorizedRequest(path, init, false);
+    }
+    if (sessionEpoch !== epoch + 1) assertEpoch(epoch);
     throw new ApiError('Tu sesión expiró. Inicia sesión nuevamente.', 'unauthorized', 401);
   }
 
@@ -166,18 +209,24 @@ const authorizedRequest = async (path: string, init: RequestInit = {}, retry401 
 };
 
 export const login = async (email: string, password: string) => {
+  const epoch = ++sessionEpoch;
+  refreshInFlight = null;
   const response = await fetchWithTimeout(`${API_URL}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-JAFORA-Client': 'mobile' },
     body: JSON.stringify({ email, password }),
   });
+  assertEpoch(epoch);
   const envelope = await parse<SessionResponse>(response);
-  await saveSession(envelope.data);
+  await saveSession(envelope.data, epoch);
   return envelope.data.user;
 };
 
 export const restoreSession = async () => {
-  accessToken = await sessionStore.getAccessToken();
+  const epoch = sessionEpoch;
+  const stored = await sessionStore.getAccessToken();
+  assertEpoch(epoch);
+  accessToken = stored;
 
   if (accessToken) {
     try {
@@ -194,26 +243,45 @@ export const restoreSession = async () => {
   try {
     const me = await authorizedRequest('/auth/me', {}, false);
     return (await parse<MobileUser>(me)).data;
-  } catch {
-    await clearSession();
-    return null;
+  } catch (error) {
+    if (error instanceof ApiError && ['unauthorized', 'forbidden'].includes(error.code)) {
+      await clearSession();
+      return null;
+    }
+    throw error;
   }
 };
 
 export const logout = async () => {
+  const epoch = sessionEpoch;
+  let revoked = false;
   try {
     if (!accessToken) accessToken = await sessionStore.getAccessToken();
+    if (!accessToken && (await sessionStore.getRefreshToken())) await refreshAccessToken();
     if (accessToken) {
-      await authorizedRequest('/auth/logout', { method: 'POST' }, false).catch(() => undefined);
+      const response = await authorizedRequest('/auth/logout', { method: 'POST' });
+      await parse(response);
+      revoked = true;
     }
+  } catch {
+    // Local credentials are cleared even offline; report whether server revocation was confirmed.
   } finally {
-    await clearSession();
+    if (epoch === sessionEpoch) await clearSession();
   }
+  return { revoked };
 };
 
 export const apiGet = async <T>(path: string): Promise<T> => {
+  const epoch = sessionEpoch;
   const response = await authorizedRequest(path);
-  return (await parse<T>(response)).data;
+  try {
+    const envelope = await parse<T>(response);
+    assertEpoch(epoch);
+    return envelope.data;
+  } catch (error) {
+    assertEpoch(epoch);
+    throw error;
+  }
 };
 
 export const getHealthStatus = async <T = unknown>() => {

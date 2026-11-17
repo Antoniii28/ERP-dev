@@ -11,6 +11,7 @@ export default tseslint.config(
       '**/build/**',
       '**/coverage/**',
       'test-results/**',
+      '.qa-android/**',
       'playwright-report/**',
       '.playwright-cli/**',
       '.npm-cache/**',
