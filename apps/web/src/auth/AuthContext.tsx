@@ -62,7 +62,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const renewal = useRef<Promise<string> | null>(null);
   const renew = useCallback(() => {
-    renewal.current ??= rawRequest('/auth/refresh', { method: 'POST', body: JSON.stringify({}) })
+    const request = () => rawRequest('/auth/refresh', { method: 'POST', body: JSON.stringify({}) });
+    renewal.current ??= (navigator.locks ? navigator.locks.request('jafora-session-refresh', request) : request())
       .then((data) => {
         saveSession(data);
         return data.accessToken as string;

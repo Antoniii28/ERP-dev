@@ -1,108 +1,49 @@
-# ERP
+# JAFORA ERP
 
-## Descripción
+ERP multiempresa para pequeños comercios, en adaptación a una zapatería. Monorepo con API Express/Mongoose, Web React/Vite y Android Expo/React Native.
 
-ERP monolítico modular diseñado para gestionar operaciones de negocio con una base técnica compartida entre backend, frontend web, frontend móvil y paquetes reutilizables.
+## Requisitos
+- Node.js 22.16 o posterior (CI usa la rama 22 de .nvmrc).
+- MongoDB con replica set para transacciones comerciales.
+- npm y el lockfile del repositorio.
 
-## Arquitectura
+## Instalar y comprobar
+En Windows PowerShell usa npm.cmd si la política local bloquea npm.ps1. No cambies la política de ejecución para ejecutar el proyecto.
 
-La solución sigue una arquitectura de monorepo con separación clara entre aplicaciones y paquetes compartidos:
-
-- `apps/api`: API REST en Express y MongoDB Atlas preparado.
-- `apps/web`: frontend web en React + Vite.
-- `apps/mobile`: aplicación móvil en Expo + React Native.
-- `packages/*`: librerías compartidas de tipos, validación, constantes, UI, utils y utilidades de dominio.
-
-## Tecnologías
-
-- Node.js 20+
-- TypeScript
-- Express
-- MongoDB Atlas / MongoDB compatible
-- React + Vite
-- Expo + React Native
-- Vitest
-- ESLint + Prettier
-
-## Estructura
-
-```text
-ERP/
-├── apps/
-│   ├── api/
-│   ├── web/
-│   └── mobile/
-├── packages/
-│   ├── constants/
-│   ├── shared/
-│   ├── types/
-│   ├── ui/
-│   ├── utils/
-│   └── validation/
-├── docs/
-├── tests/
-├── native/
-├── .env.example
-├── .gitignore
-├── package.json
-├── tsconfig.base.json
-├── tsconfig.json
-├── README.md
-└── vitest.config.ts
+```powershell
+npm.cmd ci
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd test
+npm.cmd run build
 ```
 
-## Instalación
+El typecheck incluye móvil. El build raíz ejecuta los scripts disponibles; la API corre TypeScript con tsx. El bundle Android se verifica aparte:
 
-```bash
-npm install
+```powershell
+npm.cmd run bundle:android
+npm.cmd run test:e2e
 ```
 
-## Variables de entorno
-
-Copia el archivo `.env.example` a `.env` y completa los valores reales:
-
-```bash
-cp .env.example .env
-```
-
-Variables principales:
-
-- `NODE_ENV`
-- `PORT`
-- `MONGODB_URI`
-- `CORS_ORIGINS`
-- `JWT_SECRET`
-- `JWT_REFRESH_SECRET`
-
-## Ejecución
-
-```bash
-npm run dev
-```
-
-Esto levanta la API y el frontend web. Si `MONGODB_URI` está configurado en `.env`, la API se conecta a MongoDB Atlas al iniciar. En desarrollo, la API puede arrancar sin MongoDB para realizar checks de infraestructura; en producción, `MONGODB_URI` es obligatorio.
+E2E inicia exclusivamente una API/Web en loopback y MongoDB efímero, con datos sintéticos. Nunca usa MONGODB_URI del entorno del usuario. Requiere Chromium: `npm.cmd exec -- playwright install chromium`.
 
 ## Desarrollo
+Copia .env.example a .env, sin guardar secretos en Git. Configura MONGODB_URI con un replica set local o un entorno de desarrollo autorizado. `npm.cmd run db:memory` inicia uno efímero e imprime su URI; úsala en otra terminal antes de iniciar API/Web con `npm.cmd run dev`.
+Sin secretos configurados, desarrollo genera secretos aleatorios por proceso; reiniciar exige autenticarse de nuevo. Producción exige secretos privados distintos y MongoDB configurado.
+Web: http://localhost:5173. API: http://localhost:4000/api/v1. Health y readiness: /health y /health/ready bajo ese prefijo.
 
-```bash
-npm run lint
-npm run typecheck
-npm run test
-npm run build
-```
+## Seguridad y administración
+La cuenta inicial se crea mediante POST /auth/bootstrap. En producción requiere BOOTSTRAP_TOKEN y la cabecera X-Bootstrap-Token; no expongas el servicio antes de aprovisionarlo.
+Las cuentas empresariales necesitan companyId. Una cuenta sin empresa solo puede actuar como administrador global explícito; la ausencia de empresa no concede acceso global por sí sola.
+La asignación de roles está limitada por empresa y permisos delegables. Logout, cambios administrativos de credenciales y reset revocan sesiones. Cada nuevo login reemplaza la sesión anterior del usuario.
+Los tokens anteriores al endurecimiento de noviembre de 2026 requieren nuevo inicio de sesión. No se modifican automáticamente cuentas heredadas; existe una operación explícita de plataforma para asignarles empresa y roles.
+La recuperación necesita un proveedor de correo configurado; HTTP 200 no demuestra entrega.
 
-## Testing
+## Estado y continuidad
+La Fase 1 de estabilización tiene verificaciones locales registradas. El diseño de variantes es aditivo y conserva documentos heredados. No se certifica un sistema de zapatería completo hasta implementar y probar las fases siguientes.
+- [Progreso y evidencia](docs/qa/development-progress.md)
+- [Diseño de zapatería](docs/architecture/shoe-store-design.md)
+- [Seguridad de dependencias](docs/qa/dependency-security.md)
+- [Contexto y protocolo](docs/CONTEXTO_MAESTRO_JAFORA_ERP.md)
 
-Se utiliza Vitest para pruebas unitarias y de integración. La infraestructura está preparada para ampliar la suite gradual y controladamente.
-
-## Estado actual
-
-La fase actual es la infraestructura base del ERP. Ya quedan configurados el monorepo, API base, frontend web, aplicación móvil, packages compartidos, configuración de TypeScript, manejo de errores y documentación inicial.
-
-## Roadmap
-
-- Fase 1: autenticación, usuarios y roles.
-- Fase 2: empresas, sucursales y permisos.
-- Fase 3: clientes, proveedores, productos e inventario.
-- Fase 4: ventas, compras y finanzas.
-- Fase 5: reporting, CRM y IA.
+No hay despliegue productivo autorizado. Los APK heredados no forman parte de esta entrega; SDK 58 requiere un nuevo build nativo y validación en dispositivo.

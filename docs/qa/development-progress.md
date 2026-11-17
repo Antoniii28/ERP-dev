@@ -45,3 +45,16 @@ No se considera terminada la fase hasta repetir tipos, lint, pruebas, build y au
 - PASS: build Web Vite 8.3.8 y typecheck con móvil incluido en la última ejecución.
 - PASS: lint sin errores ni advertencias en la última ejecución.
 - La actualización de Expo 57 a 58 está en curso para retirar tres vulnerabilidades altas transitivas; la Fase 1 permanece abierta hasta su revalidación.
+
+## Cierre de Fase 1 — gate local
+- Commit de controles críticos: 5efa2c6.
+- PASS npm ci completo: 961 paquetes instalados, lockfile reproducible.
+- PASS typecheck raíz, API, Web y móvil.
+- PASS lint, sin errores ni advertencias.
+- PASS 45 pruebas Vitest en cinco archivos.
+- PASS 8 E2E (escritorio y móvil Web), incluyendo venta persistida, aprovisionamiento de usuarios, refresh entre pestañas y logout.
+- PASS build Web Vite 8.3.8.
+- PASS bundle Android Expo SDK 58 / RN 0.88.1, 1295 módulos.
+- Dependencias: cero críticas/altas; tres moderadas de Expo/fingerprint/minimatch quedan como P2 documentado.
+- NO VERIFICADO: instalación en dispositivo Android, entrega real de correo y ejecución de CI en GitHub.
+- No se modificaron datos reales, main ni los APK. La siguiente fase es catálogo/variantes según el diseño documentado.

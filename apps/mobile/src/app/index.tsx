@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { apiGet, can, login, logout, restoreSession, type MobileUser } from '../lib/api';
 type MobileListItem = {
@@ -43,7 +43,7 @@ export default function LoginScreen() {
   const [restoring, setRestoring] = useState(true);
   const [user, setUser] = useState<MobileUser | null>(null);
   const [activeModule, setActiveModule] = useState<string | null>(null);
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [moduleLoading, setModuleLoading] = useState(false);
   const [moduleError, setModuleError] = useState('');
   const [moduleItems, setModuleItems] = useState<MobileListItem[]>([]);
@@ -58,8 +58,12 @@ export default function LoginScreen() {
   const modules = useMemo(() => {
     if (!user) return [];
     const candidates = [
-      ['Usuarios', 'users.read'], ['Empresas', 'companies.read'], ['Productos', 'products.read'],
-      ['Clientes', 'customers.read'], ['Proveedores', 'suppliers.read'], ['Inventario', 'inventory.read'],
+      ['Usuarios', 'users.read'],
+      ['Empresas', 'companies.read'],
+      ['Productos', 'products.read'],
+      ['Clientes', 'customers.read'],
+      ['Proveedores', 'suppliers.read'],
+      ['Inventario', 'inventory.read'],
       ['Ventas', 'sales.read'],
     ] as const;
     return candidates.filter(([, permission]) => can(user, permission)).map(([name]) => name);
@@ -85,7 +89,9 @@ export default function LoginScreen() {
       const data = await apiGet<MobileListItem[]>(path);
       setModuleItems(Array.isArray(data) ? data : []);
     } catch (error) {
-      setModuleError(error instanceof Error ? error.message : 'No fue posible consultar el módulo.');
+      setModuleError(
+        error instanceof Error ? error.message : 'No fue posible consultar el módulo.',
+      );
     } finally {
       setModuleLoading(false);
     }
@@ -117,41 +123,96 @@ export default function LoginScreen() {
   };
 
   if (restoring) {
-    return <View style={[styles.screen, styles.centered]}><StatusBar style="light" /><ActivityIndicator size="large" /><Text style={styles.loadingText}>Restaurando sesión segura…</Text></View>;
+    return (
+      <View style={[styles.screen, styles.centered]}>
+        <StatusBar style="light" />
+        <ActivityIndicator size="large" />
+        <Text style={styles.loadingText}>Restaurando sesión segura…</Text>
+      </View>
+    );
   }
 
   if (user) {
     const displayName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.username;
 
     if (activeModule) {
-      const integrated = ['Usuarios', 'Empresas', 'Productos', 'Clientes', 'Proveedores', 'Inventario', 'Ventas'].includes(activeModule);
+      const integrated = [
+        'Usuarios',
+        'Empresas',
+        'Productos',
+        'Clientes',
+        'Proveedores',
+        'Inventario',
+        'Ventas',
+      ].includes(activeModule);
       return (
         <View style={styles.screen}>
           <StatusBar style="light" />
           <ScrollView contentContainerStyle={styles.dashboardContent}>
-            <Pressable onPress={() => { setActiveModule(null); setModuleItems([]); setModuleError(''); }}><Text style={styles.backText}>‹ Volver al inicio</Text></Pressable>
+            <Pressable
+              onPress={() => {
+                setActiveModule(null);
+                setModuleItems([]);
+                setModuleError('');
+              }}
+            >
+              <Text style={styles.backText}>‹ Volver al inicio</Text>
+            </Pressable>
             <Text style={styles.product}>JAFORA ERP MOBILE</Text>
             <Text style={styles.dashboardTitle}>{activeModule}</Text>
-            <Text style={styles.dashboardSubtitle}>{integrated ? 'Información consultada desde JAFORA ERP.' : 'Módulo móvil en preparación.'}</Text>
+            <Text style={styles.dashboardSubtitle}>
+              {integrated
+                ? 'Información consultada desde JAFORA ERP.'
+                : 'Módulo móvil en preparación.'}
+            </Text>
             <View style={styles.card}>
               {moduleLoading ? <ActivityIndicator size="large" /> : null}
-              {moduleError ? <View style={styles.messageBox}><Text style={styles.messageText}>{moduleError}</Text></View> : null}
-              {!moduleLoading && !moduleError && integrated && moduleItems.length === 0 ? <Text style={styles.messageText}>No hay registros disponibles.</Text> : null}
-              {!moduleLoading && !moduleError && moduleItems.map((item, index) => {
-                const saleItem = item.items?.[0];
-                const title =
-                  activeModule === 'Inventario' ? (item.productId?.name || item.productId?.sku || `Existencia ${index + 1}`) :
-                  activeModule === 'Ventas' ? (item.customerId?.name || `Venta ${String(item._id || item.id || index + 1).slice(-6)}`) :
-                  item.name || item.username || item.sku || item.email || `Registro ${index + 1}`;
-                const detail =
-                  activeModule === 'Inventario'
-                    ? `${item.productId?.sku || 'Sin SKU'} · ${item.branchId?.name || 'Sin sucursal'} · Existencia: ${item.quantity ?? 0}`
-                    : activeModule === 'Ventas'
-                      ? `${item.branchId?.name || 'Sin sucursal'} · ${saleItem?.productId?.name || saleItem?.productId?.sku || 'Producto'} x${saleItem?.quantity ?? 0} · Total: ${Number(item.total ?? 0).toFixed(2)}`
-                      : item.email || item.phone || item.sku || item.legalName || (item.isActive === false ? 'Inactivo' : 'Activo');
-                return <View key={item._id || item.id || String(index)} style={styles.dataRow}><Text style={styles.dataTitle}>{title}</Text><Text style={styles.dataDetail}>{detail}</Text></View>;
-              })}
-              {!integrated ? <Text style={styles.messageText}>Esta sección está disponible en JAFORA y su interfaz móvil continuará en la siguiente versión.</Text> : null}
+              {moduleError ? (
+                <View style={styles.messageBox}>
+                  <Text style={styles.messageText}>{moduleError}</Text>
+                </View>
+              ) : null}
+              {!moduleLoading && !moduleError && integrated && moduleItems.length === 0 ? (
+                <Text style={styles.messageText}>No hay registros disponibles.</Text>
+              ) : null}
+              {!moduleLoading &&
+                !moduleError &&
+                moduleItems.map((item, index) => {
+                  const saleItem = item.items?.[0];
+                  const title =
+                    activeModule === 'Inventario'
+                      ? item.productId?.name || item.productId?.sku || `Existencia ${index + 1}`
+                      : activeModule === 'Ventas'
+                        ? item.customerId?.name ||
+                          `Venta ${String(item._id || item.id || index + 1).slice(-6)}`
+                        : item.name ||
+                          item.username ||
+                          item.sku ||
+                          item.email ||
+                          `Registro ${index + 1}`;
+                  const detail =
+                    activeModule === 'Inventario'
+                      ? `${item.productId?.sku || 'Sin SKU'} · ${item.branchId?.name || 'Sin sucursal'} · Existencia: ${item.quantity ?? 0}`
+                      : activeModule === 'Ventas'
+                        ? `${item.branchId?.name || 'Sin sucursal'} · ${saleItem?.productId?.name || saleItem?.productId?.sku || 'Producto'} x${saleItem?.quantity ?? 0} · Total: ${Number(item.total ?? 0).toFixed(2)}`
+                        : item.email ||
+                          item.phone ||
+                          item.sku ||
+                          item.legalName ||
+                          (item.isActive === false ? 'Inactivo' : 'Activo');
+                  return (
+                    <View key={item._id || item.id || String(index)} style={styles.dataRow}>
+                      <Text style={styles.dataTitle}>{title}</Text>
+                      <Text style={styles.dataDetail}>{detail}</Text>
+                    </View>
+                  );
+                })}
+              {!integrated ? (
+                <Text style={styles.messageText}>
+                  Esta sección está disponible en JAFORA y su interfaz móvil continuará en la
+                  siguiente versión.
+                </Text>
+              ) : null}
             </View>
           </ScrollView>
         </View>
@@ -169,9 +230,33 @@ export default function LoginScreen() {
             <Text style={styles.eyebrow}>SESIÓN ACTIVA</Text>
             <Text style={styles.title}>Tu espacio de trabajo</Text>
             <Text style={styles.description}>Módulos disponibles según tus permisos actuales.</Text>
-            <View style={styles.moduleGrid}>{modules.map((module) => <Pressable key={module} style={({ pressed }) => [styles.moduleChip, pressed && styles.modulePressed]} onPress={() => openModule(module)}><Text style={styles.moduleText}>{module}</Text><Text style={styles.moduleArrow}>›</Text></Pressable>)}</View>
-            {modules.length === 0 ? <Text style={styles.messageText}>Tu cuenta no tiene módulos móviles disponibles todavía.</Text> : null}
-            <Pressable style={styles.logoutButton} onPress={async () => { setLoading(true); await logout(); setUser(null); setLoading(false); }} disabled={loading}>
+            <View style={styles.moduleGrid}>
+              {modules.map((module) => (
+                <Pressable
+                  key={module}
+                  style={({ pressed }) => [styles.moduleChip, pressed && styles.modulePressed]}
+                  onPress={() => openModule(module)}
+                >
+                  <Text style={styles.moduleText}>{module}</Text>
+                  <Text style={styles.moduleArrow}>›</Text>
+                </Pressable>
+              ))}
+            </View>
+            {modules.length === 0 ? (
+              <Text style={styles.messageText}>
+                Tu cuenta no tiene módulos móviles disponibles todavía.
+              </Text>
+            ) : null}
+            <Pressable
+              style={styles.logoutButton}
+              onPress={async () => {
+                setLoading(true);
+                await logout();
+                setUser(null);
+                setLoading(false);
+              }}
+              disabled={loading}
+            >
               <Text style={styles.logoutText}>{loading ? 'Cerrando…' : 'Cerrar sesión'}</Text>
             </Pressable>
           </View>
@@ -255,9 +340,7 @@ export default function LoginScreen() {
               />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={
-                  showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                }
+                accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                 onPress={() => setShowPassword((current) => !current)}
                 style={styles.passwordAction}
               >
@@ -278,10 +361,7 @@ export default function LoginScreen() {
             accessibilityRole="button"
             onPress={handleLogin}
             disabled={loading}
-            style={({ pressed }) => [
-              styles.loginButton,
-              pressed && styles.loginButtonPressed,
-            ]}
+            style={({ pressed }) => [styles.loginButton, pressed && styles.loginButtonPressed]}
           >
             <Text style={styles.loginButtonText}>{loading ? 'Ingresando…' : 'Iniciar sesión'}</Text>
           </Pressable>
@@ -301,19 +381,42 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  modulePressed: { opacity: 0.8 },
+  moduleArrow: { color: '#1677FF', fontWeight: '700', fontSize: 18 },
+
   centered: { alignItems: 'center', justifyContent: 'center', padding: 24 },
   loadingText: { color: '#C8D3E5', marginTop: 14, fontSize: 14 },
   dashboardContent: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 70, paddingBottom: 32 },
   backText: { color: '#C8D3E5', fontSize: 15, fontWeight: '700', marginBottom: 18 },
-  dataRow: { backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E5EAF0', borderRadius: 12, padding: 12, marginBottom: 9 },
+  dataRow: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E5EAF0',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 9,
+  },
   dataTitle: { color: '#101C35', fontSize: 14, fontWeight: '800' },
   dataDetail: { color: '#657185', fontSize: 12, marginTop: 4 },
   dashboardTitle: { color: '#FFFFFF', fontSize: 30, fontWeight: '800', marginTop: 12 },
   dashboardSubtitle: { color: '#C8D3E5', fontSize: 14, marginTop: 6, marginBottom: 28 },
   moduleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 22 },
-  moduleChip: { backgroundColor: '#EEF5FF', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11 },
+  moduleChip: {
+    backgroundColor: '#EEF5FF',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
   moduleText: { color: '#1457A6', fontWeight: '800', fontSize: 13 },
-  logoutButton: { minHeight: 50, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#D8E0EA', borderRadius: 15, marginTop: 8 },
+  logoutButton: {
+    minHeight: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#D8E0EA',
+    borderRadius: 15,
+    marginTop: 8,
+  },
   logoutText: { color: '#26344E', fontWeight: '800', fontSize: 14 },
   screen: {
     flex: 1,

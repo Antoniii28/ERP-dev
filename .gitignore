@@ -27,3 +27,13 @@ apps/mobile/ios/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local package-manager cache
+.npm-cache/
+
+# Browser test artifacts
+playwright-report/
+test-results/
+.playwright-cli/
+
+apps/mobile/dist-*/

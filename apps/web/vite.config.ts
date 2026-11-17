@@ -1,23 +1,12 @@
-import { fileURLToPath, URL } from 'node:url';
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const require = createRequire(import.meta.url);
 export default defineConfig({
   plugins: [react()],
-
-  resolve: {
-    alias: {
-      react: fileURLToPath(new URL('./node_modules/react', import.meta.url)),
-    },
-  },
-
-  server: {
-    port: 5173,
-    host: '0.0.0.0',
-  },
-
-  preview: {
-    port: 4173,
-    host: '0.0.0.0',
-  },
+  resolve: { alias: { react: dirname(require.resolve('react/package.json')) } },
+  server: { port: 5173, host: '127.0.0.1' },
+  preview: { port: 4173, host: '127.0.0.1' },
 });

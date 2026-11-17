@@ -5,7 +5,7 @@
   "type": "module",
   "description": "ERP modular multiempresa — monorepo (apps + packages)",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.16.0"
   },
   "workspaces": [
     "packages/*",
@@ -26,11 +26,15 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dev:atlas": "npm run dev",
-    "dev:memory": "npm run db:memory"
+    "dev:memory": "npm run db:memory",
+    "test:serve": "tsx scripts/test-server.ts",
+    "test:e2e": "playwright test",
+    "bundle:android": "npm exec --workspace @erp/mobile -- expo export --platform android"
   },
   "devDependencies": {
     "@erp/constants": "*",
     "@erp/types": "*",
+    "@playwright/test": "^1.65.1",
     "@types/express": "^5.0.6",
     "@types/node": "^22.0.0",
     "@types/supertest": "^7.2.1",
@@ -47,5 +51,8 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.70.1",
     "vitest": "^5.0.1"
+  },
+  "overrides": {
+    "expo-router": "~58.0.31"
   }
 }
