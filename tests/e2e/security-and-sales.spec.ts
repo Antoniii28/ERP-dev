@@ -296,3 +296,50 @@ test('places an order, receives part of it and closes the undelivered remainder'
   );
   await page.screenshot({ path: testInfo.outputPath('purchase-order.png'), fullPage: true });
 });
+
+test('filters the executive report and downloads a real PDF', async ({ page }, testInfo) => {
+  await login(page, 'admin');
+  await page.goto('/reports');
+  await page
+    .getByRole('combobox', { name: 'Empresa', exact: true })
+    .selectOption({ label: 'Zapateria sintetica E2E' });
+  await page
+    .getByRole('combobox', { name: 'Sucursal', exact: true })
+    .selectOption({ label: 'Sucursal de prueba' });
+  await page.getByRole('button', { name: 'Aplicar filtros', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Desempeño por sucursal', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Desempeño por sucursal', exact: true })
+      .getByRole('cell', { name: 'Sucursal de prueba', exact: true }),
+  ).toBeVisible();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar PDF', exact: true }).click();
+  const file = await pending;
+  expect(file.suggestedFilename()).toBe('jafora-reporte-ejecutivo.pdf');
+  await file.saveAs(testInfo.outputPath('executive-report.pdf'));
+  expect(await file.failure()).toBeNull();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+});
+
+test('creates a customer and persists its deactivation', async ({ page }, testInfo) => {
+  await login(page, 'admin');
+  await page.goto('/operations');
+  const name = 'Cliente sintetico ' + testInfo.project.name;
+  const form = page.getByRole('heading', { name: 'Nuevo cliente', exact: true }).locator('..');
+  await form.getByPlaceholder('Nombre', { exact: true }).fill(name);
+  await form.getByRole('button', { name: 'Crear cliente', exact: true }).click();
+  const list = page.getByRole('heading', { name: 'Clientes', exact: true }).locator('..');
+  const row = list.locator('article').filter({ hasText: name });
+  await row.getByRole('button', { name: 'Editar', exact: true }).click();
+  await expect(list.getByLabel('Editar contacto name', { exact: true })).toHaveValue(name);
+  await list.getByLabel('Registro activo', { exact: true }).uncheck();
+  await list.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(list.getByText(name + ' (Inactivo)', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(list.getByText(name + ' (Inactivo)', { exact: true })).toBeVisible();
+});

@@ -117,3 +117,20 @@ Gate final:
 - PASS typecheck completo, lint sin errores/advertencias y build Web.
 - Sin migraciones, cambios de datos reales, APK nuevos, push ni despliegue.
 Siguiente: Fase 4, reportes y dashboard conscientes de variantes, sucursales y compensaciones; después adaptación móvil y validación final.
+
+## Cierre de Fase 4 — clientes, finanzas y reportes de zapatería
+- Dashboard e insights incluyen variantes y unidades de ambas colecciones de stock; alertas por artículo/sucursal activa, sin contar modelos padre como existencias.
+- Reportes admiten empresa/sucursal y rango inclusivo de días UTC. Resumen de todas las operaciones filtradas, desempeño por sucursal, hasta 25 productos/variantes vendidos netos y alertas actuales.
+- Ventas netas descuentan devoluciones acumuladas del documento; flujo de caja usa fechas reales de cada movimiento. La UI explica esta diferencia y los límites de listados recientes.
+- API /reports/lookups entrega filtros propios sin exigir administración de empresas/sucursales.
+- PDF ejecutivo conserva filtros y muestra netos vigentes, incluyendo cero en documentos cancelados. Se corrigió contraste del encabezado y se verificó el render de dos exportaciones con importes no nulos.
+- Clientes/proveedores: altas y cambios junto con auditoría dentro de transacción. Web permite desactivar/reactivar contactos y productos heredados, bloquea envíos durante guardado y muestra resultado real.
+- Validación monetaria de productos heredados admite como máximo dos decimales.
+
+Gate:
+- PASS 91 pruebas Vitest, 7 archivos; incluye devoluciones/reportes por variante, aislamiento, rangos, permisos exclusivos y rollback de maestros.
+- PASS 22 E2E escritorio/móvil Web, incluidos filtros, descarga PDF y desactivación/persistencia de cliente.
+- PASS typecheck completo, lint y build Web.
+- Un intento E2E anterior tuvo 20 PASS y dos fallos de selector al pasar de texto a input en edición. Se corrigió el selector sobre DOM observado y se añadió aserción del valor editado; la regresión completa posterior aprobó.
+- QA PDF: PyMuPDF 2.1 instalado exclusivamente en directorio temporal del sistema, sin dependencias Python dentro del ERP. Dos PDFs reabiertos, texto extraído y páginas renderizadas/inspeccionadas.
+Pendientes externos: entrega real de correo, validación Android en dispositivo y servicios bancarios/fiscales; los comprobantes y métodos de pago son administrativos.

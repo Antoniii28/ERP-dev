@@ -26,14 +26,22 @@ const party = z.object({
   phone: z.string().max(30).optional(),
   address: z.string().max(240).optional(),
 });
+const money = z.coerce
+  .number()
+  .min(0)
+  .max(1000000000)
+  .refine(
+    (n) => Math.abs(n * 100 - Math.round(n * 100)) < 0.000001,
+    'Usa como máximo dos decimales',
+  );
 const product = z.object({
   companyId: z.string().min(1),
   sku: z.string().min(1).max(50),
   name: z.string().min(2).max(160),
   description: z.string().max(500).optional(),
   category: z.string().max(80).optional(),
-  cost: z.coerce.number().min(0).optional(),
-  price: z.coerce.number().min(0).optional(),
+  cost: money.optional(),
+  price: money.optional(),
   minStock: z.coerce.number().int().min(0).optional(),
 });
 const stock = z.object({

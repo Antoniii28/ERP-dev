@@ -122,7 +122,7 @@ export const OrganizationsPage = () => {
     <section>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">Fase 2</span>
+          <span className="eyebrow">Organización</span>
           <h1>Empresas y sucursales</h1>
           <p>Administra la estructura multiempresa de JAFORA ERP.</p>
         </div>

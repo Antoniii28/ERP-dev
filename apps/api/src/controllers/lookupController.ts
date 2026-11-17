@@ -40,3 +40,22 @@ export const operationLookups = async (req: AuthRequest, res: Response, next: Ne
     next(e);
   }
 };
+
+export const reportLookups = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const companyId = scopedCompanyId(req);
+    const [companies, branches] = await Promise.all([
+      CompanyModel.find(companyId ? { _id: companyId } : {})
+        .select('name isActive')
+        .sort({ name: 1 })
+        .lean(),
+      BranchModel.find(companyId ? { companyId } : {})
+        .select('name companyId isActive')
+        .sort({ name: 1 })
+        .lean(),
+    ]);
+    res.json({ success: true, data: { companies, branches } });
+  } catch (error) {
+    next(error);
+  }
+};

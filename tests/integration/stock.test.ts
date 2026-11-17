@@ -666,3 +666,173 @@ describe('Purchase orders and partial receiving', () => {
     ).toBe(403);
   });
 });
+
+describe('Footwear executive reporting', () => {
+  it('includes variant stock by branch and reports net quantities and money after a partial return', async () => {
+    const a = await fixture('A', [...orderPermissions, 'reports.read']);
+    await buy(a);
+    const sale = await sell(a);
+    await reverse(a, sale.body.data._id, 'returns', { returns: [{ line: 0, quantity: 1 }] });
+    const response = await request(app)
+      .get('/api/v1/reports/summary')
+      .set(headers(a))
+      .query({ branchId: String(a.branch._id) });
+    expect(response.status).toBe(200);
+    expect(response.body.data.summary.salesTotal).toBeCloseTo(199.99, 2);
+    expect(response.body.data.topProducts[0]).toMatchObject({
+      sku: 'SHOE-24',
+      quantity: 2,
+      total: 199.99,
+    });
+    expect(response.body.data.byBranch).toHaveLength(1);
+    expect(response.body.data.byBranch[0]).toMatchObject({
+      branchId: String(a.branch._id),
+      sales: 1,
+      purchaseTotal: 400,
+    });
+    expect(response.body.data.inventory).toMatchObject({
+      variants: 1,
+      inventoryUnits: 8,
+      lowStock: 0,
+    });
+    const dashboard = await request(app).get('/api/v1/dashboard/summary').set(headers(a));
+    expect(dashboard.status).toBe(200);
+    expect(dashboard.body.data.kpis).toMatchObject({ products: 1, inventoryUnits: 8, lowStock: 1 });
+    expect(dashboard.body.data.lowStock[0].branchId).toBe(String(a.other._id));
+  });
+  it('excludes cancelled documents and only counts received purchases, not orders', async () => {
+    const a = await fixture('A', [...orderPermissions, 'reports.read']),
+      order = await placeOrder(a);
+    const before = await request(app).get('/api/v1/reports/summary').set(headers(a));
+    expect(before.body.data.summary.purchaseTotal).toBe(0);
+    const receipt = await receiveOrder(a, order.body.data._id);
+    const sale = await sell(a);
+    await reverse(a, sale.body.data._id);
+    const report = await request(app).get('/api/v1/reports/summary').set(headers(a));
+    expect(report.status).toBe(200);
+    expect(report.body.data.summary).toMatchObject({ salesTotal: 0, purchaseTotal: 160 });
+    expect(report.body.data.topProducts).toHaveLength(0);
+    await request(app)
+      .post('/api/v1/purchases/' + receipt.body.data._id + '/cancel')
+      .set(headers(a))
+      .send({
+        companyId: String(a.company._id),
+        reason: 'Synthetic cancellation',
+        idempotencyKey: 'report-cancel',
+      });
+    const after = await request(app).get('/api/v1/reports/summary').set(headers(a));
+    expect(after.body.data.summary.purchaseTotal).toBe(0);
+    expect(after.body.data.summary.balance).toBeCloseTo(0, 2);
+  });
+  it('filters document dates in UTC and rejects malformed ranges and foreign branches', async () => {
+    const a = await fixture('A', [...orderPermissions, 'reports.read']),
+      b = await fixture('B');
+    await buy(a);
+    await sell(a);
+    const empty = await request(app)
+      .get('/api/v1/reports/summary')
+      .set(headers(a))
+      .query({ from: '2000-01-01', to: '2000-01-02' });
+    expect(empty.status).toBe(200);
+    expect(empty.body.data.summary.salesTotal).toBe(0);
+    expect(empty.body.data.inventory.inventoryUnits).toBe(7);
+    for (const query of [
+      { from: '2026-02-30' },
+      { from: 'bad' },
+      { from: '2026-02-01', to: '2026-01-01' },
+      { branchId: String(b.branch._id) },
+    ]) {
+      expect(
+        (await request(app).get('/api/v1/reports/summary').set(headers(a)).query(query)).status,
+      ).toBe(400);
+    }
+    expect(
+      (
+        await request(app)
+          .get('/api/v1/reports/summary')
+          .set(headers(a))
+          .query({ companyId: String(b.company._id) })
+      ).status,
+    ).toBe(403);
+  });
+  it('provides report-only filter lookups and denies report access without permission', async () => {
+    const a = await fixture('A', ['reports.read']),
+      b = await fixture('B');
+    const lookups = await request(app).get('/api/v1/reports/lookups').set(headers(a));
+    expect(lookups.status).toBe(200);
+    expect(lookups.body.data.companies).toHaveLength(1);
+    expect(lookups.body.data.branches).toHaveLength(2);
+    expect((await request(app).get('/api/v1/reports/summary').set(headers(b))).status).toBe(403);
+  });
+});
+
+describe('Master record lifecycle', () => {
+  it('persists customer and supplier deactivation and excludes inactive records from operation lookups', async () => {
+    const a = await fixture('A', [
+      ...orderPermissions,
+      'customers.create',
+      'customers.read',
+      'customers.update',
+      'suppliers.create',
+      'suppliers.read',
+      'suppliers.update',
+    ]);
+    for (const resource of ['customers', 'suppliers']) {
+      const created = await request(app)
+        .post('/api/v1/' + resource)
+        .set(headers(a))
+        .send({
+          companyId: String(a.company._id),
+          name: 'Synthetic ' + resource,
+          email: 'record@example.invalid',
+        });
+      expect(created.status).toBe(201);
+      const changed = await request(app)
+        .patch('/api/v1/' + resource + '/' + created.body.data._id)
+        .set(headers(a))
+        .send({ isActive: false });
+      expect(changed.status).toBe(200);
+      expect(changed.body.data.isActive).toBe(false);
+      const all = await request(app)
+        .get('/api/v1/' + resource)
+        .set(headers(a));
+      expect(all.body.data).toHaveLength(1);
+      const lookups = await request(app).get('/api/v1/operations/lookups').set(headers(a));
+      expect(lookups.body.data[resource]).toHaveLength(0);
+    }
+  });
+  it('does not create or edit master records when audit persistence fails', async () => {
+    const a = await fixture('A', ['customers.create', 'customers.read', 'customers.update']);
+    vi.spyOn(AuditLogModel, 'create').mockRejectedValueOnce(
+      new Error('Synthetic master audit failure'),
+    );
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/customers')
+          .set(headers(a))
+          .send({ companyId: String(a.company._id), name: 'Synthetic customer' })
+      ).status,
+    ).toBe(500);
+    const { CustomerModel } = await import('../../apps/api/src/models/Customer.js');
+    expect(await CustomerModel.countDocuments()).toBe(0);
+    vi.restoreAllMocks();
+    const saved = await CustomerModel.create({
+      companyId: a.company._id,
+      name: 'Original customer',
+    });
+    vi.spyOn(AuditLogModel, 'create').mockRejectedValueOnce(
+      new Error('Synthetic update audit failure'),
+    );
+    expect(
+      (
+        await request(app)
+          .patch('/api/v1/customers/' + saved._id)
+          .set(headers(a))
+          .send({ name: 'Changed customer', isActive: false })
+      ).status,
+    ).toBe(500);
+    expect((await CustomerModel.findById(saved._id).lean())?.name).toBe('Original customer');
+    expect((await CustomerModel.findById(saved._id).lean())?.isActive).toBe(true);
+  });
+});

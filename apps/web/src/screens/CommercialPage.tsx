@@ -145,7 +145,7 @@ export const CommercialPage = () => {
     <section>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">Fase 4</span>
+          <span className="eyebrow">Movimientos</span>
           <h1>Ventas, compras y finanzas</h1>
           <p>
             Movimientos comerciales conectados automáticamente con inventario y flujo financiero.

@@ -1,6 +1,7 @@
-import {validId} from '../services/stockService.js';
+import { inventorySummary } from '../services/inventorySummaryService.js';
+import { businessReport } from '../services/reportService.js';
+import { validId } from '../services/stockService.js';
 import type { NextFunction, Response } from 'express';
-import { Types } from 'mongoose';
 import { scopedCompanyId, type AuthRequest } from '../middlewares/auth.js';
 import { ValidationError } from '../middlewares/errorHandler.js';
 import { writeAudit } from '../services/auditService.js';
@@ -8,8 +9,6 @@ import { CompanyModel } from '../models/Company.js';
 import { BranchModel } from '../models/Branch.js';
 import { CustomerModel } from '../models/Customer.js';
 import { SupplierModel } from '../models/Supplier.js';
-import { ProductModel } from '../models/Product.js';
-import { InventoryModel } from '../models/Inventory.js';
 import { SaleModel } from '../models/Sale.js';
 import { PurchaseModel } from '../models/Purchase.js';
 import { FinanceEntryModel } from '../models/FinanceEntry.js';
@@ -23,47 +22,27 @@ const wrap =
       next(e);
     }
   };
-const company = (req: AuthRequest) => {const id=scopedCompanyId(req,req.query.companyId);return id?validId(id):undefined;};
+const company = (req: AuthRequest) => {
+  const id = scopedCompanyId(req, req.query.companyId);
+  return id ? validId(id) : undefined;
+};
 export const dashboard = wrap(async (req, res) => {
   const id = company(req),
     filter = id ? { companyId: id } : {};
-  const [
-    companies,
-    branches,
-    customers,
-    suppliers,
-    products,
-    inventory,
-    sales,
-    purchases,
-    finance,
-  ] = await Promise.all([
-    CompanyModel.countDocuments(id ? { _id: id, isActive: true } : { isActive: true }),
-    BranchModel.countDocuments({ ...filter, isActive: true }),
-    CustomerModel.countDocuments({ ...filter, isActive: true }),
-    SupplierModel.countDocuments({ ...filter, isActive: true }),
-    ProductModel.find({ ...filter, isActive: true, kind: { $ne: 'style' } }).lean(),
-    InventoryModel.find(filter).lean(),
-    SaleModel.find({ ...filter, status: 'completed' }).lean(),
-    PurchaseModel.find({ ...filter, status: 'completed' }).lean(),
-    FinanceEntryModel.find(filter).lean(),
-  ]);
+  const [companies, branches, customers, suppliers, stock, sales, purchases, finance] =
+    await Promise.all([
+      CompanyModel.countDocuments(id ? { _id: id, isActive: true } : { isActive: true }),
+      BranchModel.countDocuments({ ...filter, isActive: true }),
+      CustomerModel.countDocuments({ ...filter, isActive: true }),
+      SupplierModel.countDocuments({ ...filter, isActive: true }),
+      inventorySummary(id),
+      SaleModel.find({ ...filter, status: 'completed' }).lean(),
+      PurchaseModel.find({ ...filter, status: 'completed' }).lean(),
+      FinanceEntryModel.find(filter).lean(),
+    ]);
   const income = finance.filter((x) => x.type === 'income').reduce((a, x) => a + x.amount, 0),
     expense = finance.filter((x) => x.type === 'expense').reduce((a, x) => a + x.amount, 0);
-  const qty = new Map<string, number>();
-  for (const x of inventory) {
-    const k = String(x.productId);
-    qty.set(k, (qty.get(k) ?? 0) + x.quantity);
-  }
-  const low = products
-    .filter((p) => (qty.get(String(p._id)) ?? 0) <= p.minStock)
-    .map((p) => ({
-      id: p._id,
-      name: p.name,
-      sku: p.sku,
-      quantity: qty.get(String(p._id)) ?? 0,
-      minStock: p.minStock,
-    }));
+  const low = stock.lowStock;
   res.json({
     success: true,
     data: {
@@ -72,13 +51,13 @@ export const dashboard = wrap(async (req, res) => {
         branches,
         customers,
         suppliers,
-        products: products.length,
+        products: stock.products,
         sales: sales.length,
         purchases: purchases.length,
         income,
         expense,
         balance: income - expense,
-        inventoryUnits: inventory.reduce((a, x) => a + x.quantity, 0),
+        inventoryUnits: stock.inventoryUnits,
         lowStock: low.length,
       },
       lowStock: low.slice(0, 10),
@@ -86,46 +65,7 @@ export const dashboard = wrap(async (req, res) => {
     message: 'Dashboard obtenido',
   });
 });
-const reportData = async (req: AuthRequest) => {
-  const id = company(req),
-    filter = id ? { companyId: id } : {},
-    aggregateFilter = id ? { companyId: new Types.ObjectId(id) } : {};
-  const [sales, purchases, finance, salesAgg, purchasesAgg, financeAgg] = await Promise.all([
-    SaleModel.find(filter).populate('branchId', 'name').sort({ createdAt: -1 }).limit(50).lean(),
-    PurchaseModel.find(filter)
-      .populate('branchId', 'name')
-      .sort({ createdAt: -1 })
-      .limit(50)
-      .lean(),
-    FinanceEntryModel.find(filter).sort({ createdAt: -1 }).limit(100).lean(),
-    SaleModel.aggregate([
-      { $match: { ...aggregateFilter, status: 'completed' } },
-      { $group: { _id: null, total: { $sum: { $subtract: ['$total', { $ifNull: ['$refundedTotal', 0] }] } } } },
-    ]),
-    PurchaseModel.aggregate([
-      { $match: { ...aggregateFilter, status: 'completed' } },
-      { $group: { _id: null, total: { $sum: '$total' } } },
-    ]),
-    FinanceEntryModel.aggregate([
-      { $match: aggregateFilter },
-      { $group: { _id: '$type', total: { $sum: '$amount' } } },
-    ]),
-  ]);
-  const income = financeAgg.find((x) => x._id === 'income')?.total ?? 0,
-    expense = financeAgg.find((x) => x._id === 'expense')?.total ?? 0;
-  return {
-    sales,
-    purchases,
-    finance,
-    summary: {
-      salesTotal: salesAgg[0]?.total ?? 0,
-      purchaseTotal: purchasesAgg[0]?.total ?? 0,
-      income,
-      expense,
-      balance: income - expense,
-    },
-  };
-};
+const reportData = businessReport;
 const pdfEscape = (value: string) =>
   value.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 const buildReportPdf = (data: Awaited<ReturnType<typeof reportData>>) => {
@@ -135,7 +75,7 @@ const buildReportPdf = (data: Awaited<ReturnType<typeof reportData>>) => {
   const commands: string[] = [];
   const text = (value: string, x: number, y: number, size = 10, bold = false) => {
     commands.push(
-      '0 g',
+      y >= 762 ? '1 g' : '0 g',
       'BT',
       `/${bold ? 'F2' : 'F1'} ${size} Tf`,
       `1 0 0 1 ${x} ${y} Tm`,
@@ -186,8 +126,33 @@ const buildReportPdf = (data: Awaited<ReturnType<typeof reportData>>) => {
       line(42, y - 7, 570, y - 7, 0.9);
     });
   };
-  table('Ventas recientes', data.sales, 614);
-  table('Compras recientes', data.purchases, 405);
+  table(
+    'Ventas recientes - neto vigente',
+    data.sales.map((s) => ({
+      ...s,
+      total: s.status === 'cancelled' ? 0 : s.total - (s.refundedTotal ?? 0),
+    })),
+    614,
+  );
+  table(
+    'Compras recientes - vigentes',
+    data.purchases.map((p) => ({ ...p, total: p.status === 'cancelled' ? 0 : p.total })),
+    405,
+  );
+  text(
+    'Fechas UTC: ' + (data.scope.from ?? 'inicio') + ' a ' + (data.scope.to ?? 'hoy'),
+    42,
+    160,
+    8,
+  );
+  text('Empresa: ' + (data.scope.companyId ?? 'todas autorizadas'), 42, 144, 8);
+  text('Sucursal: ' + (data.scope.branchId ?? 'todas autorizadas'), 42, 130, 8);
+  text(
+    'Vista reciente: hasta 7 ventas y 7 compras. Resumen de todos los documentos del filtro.',
+    42,
+    114,
+    7,
+  );
   line(42, 96, 570, 96);
   text('JAFORA ERP  |  Documento generado automaticamente', 42, 76, 8);
   text('Reporte de uso administrativo', 397, 76, 8);
@@ -294,18 +259,12 @@ export const crmUpdate = wrap(async (req, res) => {
 export const recommendations = wrap(async (req, res) => {
   const id = company(req),
     filter = id ? { companyId: id } : {};
-  const [products, inventory, finance, openFollowups] = await Promise.all([
-    ProductModel.find({ ...filter, isActive: true, kind: { $ne: 'style' } }).lean(),
-    InventoryModel.find(filter).lean(),
+  const [stock, finance, openFollowups] = await Promise.all([
+    inventorySummary(id),
     FinanceEntryModel.find(filter).lean(),
     CrmInteractionModel.countDocuments({ ...filter, status: 'open' }),
   ]);
-  const qty = new Map<string, number>();
-  for (const x of inventory) {
-    const k = String(x.productId);
-    qty.set(k, (qty.get(k) ?? 0) + x.quantity);
-  }
-  const low = products.filter((p) => (qty.get(String(p._id)) ?? 0) <= p.minStock);
+  const low = stock.lowStock;
   const income = finance.filter((x) => x.type === 'income').reduce((a, x) => a + x.amount, 0),
     expense = finance.filter((x) => x.type === 'expense').reduce((a, x) => a + x.amount, 0);
   const items = [] as Array<{ severity: string; title: string; detail: string; action: string }>;

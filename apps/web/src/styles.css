@@ -59,3 +59,5 @@ button,input,select,textarea{font:inherit}button:focus-visible,a:focus-visible,i
 .catalog-page .form-actions{display:flex;gap:12px;flex-wrap:wrap}
 .trade-receipt{overflow-wrap:anywhere}
 @media(max-width:800px){.catalog-page>.panel{padding:16px}.catalog-page{gap:16px}}
+
+.operation-fieldset{border:0;padding:0;margin:0;min-width:0;width:100%}

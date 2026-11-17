@@ -1,3 +1,4 @@
+import { reportLookups } from '../controllers/lookupController.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, requirePermission } from '../middlewares/auth.js';
@@ -60,4 +61,11 @@ insightsRouter.get(
   authenticate,
   requirePermission('reports.read'),
   c.recommendations,
+);
+
+insightsRouter.get(
+  '/reports/lookups',
+  authenticate,
+  requirePermission('reports.read'),
+  reportLookups,
 );

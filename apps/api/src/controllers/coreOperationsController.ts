@@ -39,35 +39,50 @@ export const listCustomers = wrap(async (req, res) => {
   });
 });
 export const createCustomer = wrap(async (req, res) => {
-  req.body.companyId = scopedCompanyId(req, req.body.companyId);
-  await ensureCompany(req.body.companyId);
-  const item = await CustomerModel.create(req.body);
-  await writeAudit({
-    actorId: req.auth!.userId,
-    companyId: req.body.companyId,
-    action: 'customer.create',
-    entityType: 'Customer',
-    entityId: item._id,
+  const companyId = scopedCompanyId(req, req.body.companyId)!;
+  await ensureCompany(companyId);
+  const item = await mongoose.connection.transaction(async (session) => {
+    const [created] = await CustomerModel.create([{ ...req.body, companyId }], { session });
+    if (!created) throw new Error('No se pudo guardar el registro');
+    await writeAudit(
+      {
+        actorId: req.auth!.userId,
+        companyId,
+        action: 'customer.create',
+        entityType: 'Customer',
+        entityId: created._id,
+      },
+      session,
+    );
+    return created;
   });
-  res.status(201).json({ success: true, data: item, message: 'Cliente creado' });
+  res.status(201).json({ success: true, data: item, message: 'Registro creado' });
 });
 export const updateCustomer = wrap(async (req, res) => {
   const companyId = scopedCompanyId(req, req.body.companyId);
-  const item = await CustomerModel.findOneAndUpdate(
-    { _id: String(req.params.id), ...(companyId ? { companyId } : {}) },
-    req.body,
-    { new: true, runValidators: true },
-  ).lean();
-  if (!item) throw new ValidationError('Cliente no encontrado');
-  await writeAudit({
-    actorId: req.auth!.userId,
-    companyId: companyId ?? undefined,
-    action: 'customer.update',
-    entityType: 'Customer',
-    entityId: item._id,
-    metadata: { fields: Object.keys(req.body) },
+  const item = await mongoose.connection.transaction(async (session) => {
+    const record = await CustomerModel.findOne({
+      _id: String(req.params.id),
+      ...(companyId ? { companyId } : {}),
+    }).session(session);
+    if (!record) throw new ValidationError('Registro no encontrado');
+    await ensureCompany(String(record.companyId));
+    record.set({ ...req.body, companyId: record.companyId });
+    await record.save({ session });
+    await writeAudit(
+      {
+        actorId: req.auth!.userId,
+        companyId: String(record.companyId),
+        action: 'customer.update',
+        entityType: 'Customer',
+        entityId: record._id,
+        metadata: { fields: Object.keys(req.body) },
+      },
+      session,
+    );
+    return record;
   });
-  res.json({ success: true, data: item, message: 'Cliente actualizado' });
+  res.json({ success: true, data: item, message: 'Registro actualizado' });
 });
 
 export const listSuppliers = wrap(async (req, res) => {
@@ -80,35 +95,50 @@ export const listSuppliers = wrap(async (req, res) => {
   });
 });
 export const createSupplier = wrap(async (req, res) => {
-  req.body.companyId = scopedCompanyId(req, req.body.companyId);
-  await ensureCompany(req.body.companyId);
-  const item = await SupplierModel.create(req.body);
-  await writeAudit({
-    actorId: req.auth!.userId,
-    companyId: req.body.companyId,
-    action: 'supplier.create',
-    entityType: 'Supplier',
-    entityId: item._id,
+  const companyId = scopedCompanyId(req, req.body.companyId)!;
+  await ensureCompany(companyId);
+  const item = await mongoose.connection.transaction(async (session) => {
+    const [created] = await SupplierModel.create([{ ...req.body, companyId }], { session });
+    if (!created) throw new Error('No se pudo guardar el registro');
+    await writeAudit(
+      {
+        actorId: req.auth!.userId,
+        companyId,
+        action: 'supplier.create',
+        entityType: 'Supplier',
+        entityId: created._id,
+      },
+      session,
+    );
+    return created;
   });
-  res.status(201).json({ success: true, data: item, message: 'Proveedor creado' });
+  res.status(201).json({ success: true, data: item, message: 'Registro creado' });
 });
 export const updateSupplier = wrap(async (req, res) => {
   const companyId = scopedCompanyId(req, req.body.companyId);
-  const item = await SupplierModel.findOneAndUpdate(
-    { _id: String(req.params.id), ...(companyId ? { companyId } : {}) },
-    req.body,
-    { new: true, runValidators: true },
-  ).lean();
-  if (!item) throw new ValidationError('Proveedor no encontrado');
-  await writeAudit({
-    actorId: req.auth!.userId,
-    companyId: companyId ?? undefined,
-    action: 'supplier.update',
-    entityType: 'Supplier',
-    entityId: item._id,
-    metadata: { fields: Object.keys(req.body) },
+  const item = await mongoose.connection.transaction(async (session) => {
+    const record = await SupplierModel.findOne({
+      _id: String(req.params.id),
+      ...(companyId ? { companyId } : {}),
+    }).session(session);
+    if (!record) throw new ValidationError('Registro no encontrado');
+    await ensureCompany(String(record.companyId));
+    record.set({ ...req.body, companyId: record.companyId });
+    await record.save({ session });
+    await writeAudit(
+      {
+        actorId: req.auth!.userId,
+        companyId: String(record.companyId),
+        action: 'supplier.update',
+        entityType: 'Supplier',
+        entityId: record._id,
+        metadata: { fields: Object.keys(req.body) },
+      },
+      session,
+    );
+    return record;
   });
-  res.json({ success: true, data: item, message: 'Proveedor actualizado' });
+  res.json({ success: true, data: item, message: 'Registro actualizado' });
 });
 
 export const listProducts = wrap(async (req, res) => {
