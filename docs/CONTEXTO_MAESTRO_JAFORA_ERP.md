@@ -516,3 +516,7 @@ Se autorizó desarrollo integral en fases para zapatería, incluyendo cambios de
 ## 16. Continuidad — 2026-11-17
 
 Fases 1–4 implementadas y probadas; fase móvil en 6a866bb. Gate local actual: instalación limpia, 114 pruebas, 22 E2E, tipos/lint/Web y Android ARM64/bundle PASS. Android QA corrigió rutas Ninja largas mediante staging corto y CMAKE_OBJECT_PATH_MAX=240; no modificó el Android original. Aceptación en dispositivo BLOCKED por emulador/ADB. Véanse docs/qa/delivery-status.md y development-progress.md para alcance, commits, fallos y pendientes. No hubo push ni despliegue; los APK heredados siguen sin seguimiento. Se mantiene la autorización de desarrollo integral sin repetir aprobaciones ordinarias.
+
+## 17. Demostración local — 2026-11-17
+
+Se añadió dev:demo con MongoDB efímero aislado, zapatería sintética y credenciales aleatorias no rastreadas. Web/API loopback y seed mediante API. Verificación visual/funcional Playwright aprobada, servicios conservados para uso manual. Véase docs/qa/local-demo.md. No confundir la demo temporal con producción ni con validación Android nativa.

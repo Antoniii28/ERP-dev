@@ -48,3 +48,9 @@ Las fases 1–4 están implementadas y tienen gates locales registrados: segurid
 - [Contexto y protocolo](docs/CONTEXTO_MAESTRO_JAFORA_ERP.md)
 
 No hay despliegue productivo autorizado. Los APK heredados no forman parte de esta entrega; SDK 58 requiere un nuevo build nativo y validación en dispositivo.
+
+## Demostración local de zapatería
+
+Ejecuta npm.cmd run dev:demo. Crea un replica set MongoDB nuevo, datos ficticios y cuentas con contraseñas aleatorias. Usa únicamente loopback: API 4000 y Web 5173; si están ocupados busca el siguiente puerto libre sin detener servicios ajenos. La URL elegida y las credenciales de esa ejecución quedan solo en .qa-android/demo/session.json, ignorado por Git. No comparte base de datos con E2E ni producción y no envía correo.
+
+El proceso debe permanecer abierto para conservar esta demostración. Al detenerlo se pierden sus datos; una nueva ejecución crea otra base y otras contraseñas. No inicies otra instancia si ya está disponible.

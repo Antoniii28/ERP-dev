@@ -31,7 +31,8 @@
     "test:e2e": "playwright test",
     "bundle:android": "npm exec --workspace @erp/mobile -- expo export --platform android",
     "mobile:prepare:qa": "tsx scripts/prepare-android-qa.ts",
-    "mobile:build:qa": "tsx scripts/prepare-android-qa.ts --build"
+    "mobile:build:qa": "tsx scripts/prepare-android-qa.ts --build",
+    "dev:demo": "tsx scripts/demo-server.ts"
   },
   "devDependencies": {
     "@erp/constants": "*",
