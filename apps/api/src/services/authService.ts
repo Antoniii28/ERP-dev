@@ -22,7 +22,7 @@ const publicUser = async (userId: string) => {
     .lean();
   if (!user?.isActive) throw new AuthenticationError();
   const companyId = user.companyId ? String(user.companyId) : undefined;
-  await ensureActiveCompany(companyId);
+  await ensureActiveCompany(companyId, true);
   const roles = effectiveRoles(user.roleIds as unknown as ActiveRole[], companyId);
   if (!companyId && !roles.some((role) => role.permissions.includes('*')))
     throw new AuthorizationError('La cuenta necesita una empresa asignada');

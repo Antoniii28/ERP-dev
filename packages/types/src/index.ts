@@ -57,3 +57,39 @@ export interface ApiResponse<T> {
   data: T;
   message: string;
 }
+
+/** Footwear catalog HTTP contracts; ObjectIds are serialized as strings. */
+export type ShoeSizeSystem = 'MX' | 'EU' | 'US' | 'UK' | 'CM';
+export interface FootwearModel {
+  _id: Id;
+  companyId: Id;
+  sku: string;
+  name: string;
+  brand: string;
+  model: string;
+  category: string;
+  description?: string;
+  imageUrls: string[];
+  isActive: boolean;
+}
+export interface FootwearVariant {
+  _id: Id;
+  companyId: Id;
+  productId: FootwearModel | null;
+  sku: string;
+  barcode?: string | null;
+  sizeSystem: ShoeSizeSystem;
+  size: string;
+  color: string;
+  cost: number;
+  price: number;
+  minStock: number;
+  imageUrl?: string | null;
+  isActive: boolean;
+}
+export interface PagedResult<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}

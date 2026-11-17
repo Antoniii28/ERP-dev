@@ -26,13 +26,15 @@ export const effectiveRoles = (roles: ActiveRole[], companyId?: string) =>
         ? String(role.companyId) === companyId && !role.permissions.includes('*')
         : !role.companyId),
   );
-export const ensureActiveCompany = async (companyId?: string) => {
+export const ensureActiveCompany = async (companyId?: string, authentication = false) => {
   if (
     companyId &&
     (!isValidObjectId(companyId) ||
       !(await CompanyModel.exists({ _id: companyId, isActive: true })))
   ) {
-    throw new AuthenticationError('La empresa está inactiva o no existe');
+    throw new (authentication ? AuthenticationError : ValidationError)(
+      'La empresa está inactiva o no existe',
+    );
   }
 };
 export const assertDelegable = (actor: Actor, permissions: string[]) => {

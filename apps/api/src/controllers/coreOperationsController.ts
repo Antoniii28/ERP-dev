@@ -1,3 +1,4 @@
+import { reserveSku } from '../services/catalogService.js';
 import type { NextFunction, Response } from 'express';
 import mongoose, { isValidObjectId } from 'mongoose';
 import { scopedCompanyId, type AuthRequest } from '../middlewares/auth.js';
@@ -114,42 +115,62 @@ export const listProducts = wrap(async (req, res) => {
   const filter = companyId ? { companyId } : {};
   res.json({
     success: true,
-    data: await ProductModel.find(filter).populate('companyId', 'name').sort({ name: 1 }).lean(),
+    data: await ProductModel.find({ ...filter, kind: { $ne: 'style' } })
+      .populate('companyId', 'name')
+      .sort({ name: 1 })
+      .lean(),
     message: 'Productos obtenidos',
   });
 });
 export const createProduct = wrap(async (req, res) => {
-  req.body.companyId = scopedCompanyId(req, req.body.companyId);
-  await ensureCompany(req.body.companyId);
-  const item = await ProductModel.create(req.body);
-  await writeAudit({
-    actorId: req.auth!.userId,
-    companyId: req.body.companyId,
-    action: 'product.create',
-    entityType: 'Product',
-    entityId: item._id,
+  const companyId = scopedCompanyId(req, req.body.companyId)!;
+  await ensureCompany(companyId);
+  const item = await mongoose.connection.transaction(async (session) => {
+    const product = new ProductModel({ ...req.body, companyId });
+    await reserveSku(companyId, product.sku, 'Product', product._id, session);
+    await product.save({ session });
+    await writeAudit(
+      {
+        actorId: req.auth!.userId,
+        companyId,
+        action: 'product.create',
+        entityType: 'Product',
+        entityId: product._id,
+      },
+      session,
+    );
+    return product;
   });
   res.status(201).json({ success: true, data: item, message: 'Producto creado' });
 });
 export const updateProduct = wrap(async (req, res) => {
   const companyId = scopedCompanyId(req, req.body.companyId);
-  const item = await ProductModel.findOneAndUpdate(
-    { _id: String(req.params.id), ...(companyId ? { companyId } : {}) },
-    req.body,
-    { new: true, runValidators: true },
-  ).lean();
-  if (!item) throw new ValidationError('Producto no encontrado');
-  await writeAudit({
-    actorId: req.auth!.userId,
-    companyId: companyId ?? undefined,
-    action: 'product.update',
-    entityType: 'Product',
-    entityId: item._id,
-    metadata: { fields: Object.keys(req.body) },
+  const item = await mongoose.connection.transaction(async (session) => {
+    const product = await ProductModel.findOne({
+      _id: String(req.params.id),
+      kind: { $ne: 'style' },
+      ...(companyId ? { companyId } : {}),
+    }).session(session);
+    if (!product) throw new ValidationError('Producto no encontrado');
+    await ensureCompany(String(product.companyId));
+    product.set(req.body);
+    await reserveSku(String(product.companyId), product.sku, 'Product', product._id, session);
+    await product.save({ session });
+    await writeAudit(
+      {
+        actorId: req.auth!.userId,
+        companyId: String(product.companyId),
+        action: 'product.update',
+        entityType: 'Product',
+        entityId: product._id,
+        metadata: { fields: Object.keys(req.body) },
+      },
+      session,
+    );
+    return product;
   });
   res.json({ success: true, data: item, message: 'Producto actualizado' });
 });
-
 export const listInventory = wrap(async (req, res) => {
   const companyId = scopedCompanyId(req, req.query.companyId);
   const filter = companyId ? { companyId } : {};
@@ -178,7 +199,12 @@ export const setInventory = wrap(async (req, res) => {
     throw new ValidationError('Sucursal no válida');
   if (
     !isValidObjectId(productId) ||
-    !(await ProductModel.exists({ _id: productId, companyId, isActive: true }))
+    !(await ProductModel.exists({
+      _id: productId,
+      companyId,
+      isActive: true,
+      kind: { $ne: 'style' },
+    }))
   )
     throw new ValidationError('Producto no válido');
   const item = await mongoose.connection.transaction(async (session) => {

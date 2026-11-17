@@ -24,3 +24,7 @@ La implementación de estas entidades comenzará después de aprobar los control
 ## Validación requerida
 
 Casos positivos y negativos por rol y empresa, concurrencia, rollback, duplicados normalizados, compatibilidad con registros heredados y flujo compra→stock→venta→devolución. UI y Android se validarán por separado.
+
+## Implementación de catálogo (Fase 2)
+Product.kind distingue legacy y style de forma inmutable. ProductVariant y SkuReservation son aditivos. Se conserva la unicidad histórica de SKU vendibles por empresa entre ambas colecciones. Los índices se esperan antes de aceptar tráfico en el arranque de API.
+GET /catalog/models, GET /catalog/variants y sus POST/PATCH están disponibles. Los contratos de lectura viven en packages/types. El catálogo persiste metadatos; VariantStock y el ledger de movimientos pertenecen a la fase siguiente.

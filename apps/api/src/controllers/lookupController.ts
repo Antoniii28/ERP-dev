@@ -19,7 +19,7 @@ export const operationLookups = async (req: AuthRequest, res: Response, next: Ne
         .lean(),
       BranchModel.find(filter).select('name code companyId').sort({ name: 1 }).lean(),
       can('sales.create') || can('purchases.create') || can('inventory.update')
-        ? ProductModel.find(filter)
+        ? ProductModel.find({ ...filter, kind: { $ne: 'style' } })
             .select('name sku companyId price' + (can('purchases.create') ? ' cost' : ''))
             .sort({ name: 1 })
             .lean()

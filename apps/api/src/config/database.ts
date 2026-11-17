@@ -17,7 +17,8 @@ export const connectDatabase = async (): Promise<void> => {
       serverSelectionTimeoutMS: 10_000,
     });
 
-    console.warn('MongoDB connected successfully.');
+    await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));
+    console.warn('MongoDB connected and unique indexes ready.');
   } catch (error) {
     console.error(
       'MongoDB connection failed. Verify MONGODB_URI, Atlas Network Access, and database user credentials.',

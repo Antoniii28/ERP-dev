@@ -24,6 +24,7 @@ const { RoleModel } = await import('../apps/api/src/models/Role.js');
 const { UserModel } = await import('../apps/api/src/models/User.js');
 const { hashPassword } = await import('../apps/api/src/utils/security.js');
 await mongoose.connect(db.getUri());
+await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));
 const company = await CompanyModel.create({ name: 'Zapateria sintetica E2E' });
 const branch = await BranchModel.create({
   companyId: company._id,

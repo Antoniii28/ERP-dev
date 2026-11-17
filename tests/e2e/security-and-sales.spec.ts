@@ -14,7 +14,9 @@ test('seller completes a persisted sale without organization permissions', async
   await login(page, 'seller');
   await page.goto('/commercial');
   const sale = page.getByRole('heading', { name: 'Nueva venta', exact: true }).locator('..');
-  await sale.getByRole('combobox', { name: 'Sucursal', exact: true }).selectOption({ label: 'Sucursal de prueba' });
+  await sale
+    .getByRole('combobox', { name: 'Sucursal', exact: true })
+    .selectOption({ label: 'Sucursal de prueba' });
   await sale
     .getByRole('combobox', { name: 'Producto', exact: true })
     .selectOption({ label: 'Calzado sintetico E2E · E2E-SHOE' });
@@ -49,17 +51,68 @@ test('platform provisions a user with an explicit company and role', async ({ pa
   ).toBeVisible();
 });
 
-test('coordinates refresh across browser tabs and revokes access after logout', async ({ page }) => {
+test('coordinates refresh across browser tabs and revokes access after logout', async ({
+  page,
+}) => {
   await login(page, 'seller');
   const second = await page.context().newPage();
   await page.evaluate(() => sessionStorage.removeItem('jafora.access'));
   await Promise.all([page.goto('/commercial'), second.goto('/commercial')]);
   await expect(page.getByRole('heading', { name: 'Nueva venta', exact: true })).toBeVisible();
   await expect(second.getByRole('heading', { name: 'Nueva venta', exact: true })).toBeVisible();
-  if ((page.viewportSize()?.width ?? 1280) < 800) await page.getByRole('button', { name: 'Abrir navegación' }).click();
+  if ((page.viewportSize()?.width ?? 1280) < 800)
+    await page.getByRole('button', { name: 'Abrir navegación' }).click();
   await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
   await expect(page).toHaveURL(/login/);
   await second.reload();
   await expect(second).toHaveURL(/login/);
   await second.close();
+});
+
+test('persists a footwear model and variant, then deactivates the variant', async ({
+  page,
+}, testInfo) => {
+  await login(page, 'admin');
+  await page.goto('/catalog');
+  const model = page.getByRole('form', { name: 'Modelo de calzado' });
+  const suffix = testInfo.project.name;
+  await model.getByLabel('Código de modelo', { exact: true }).fill('STYLE-' + suffix);
+  await model.getByLabel('Nombre comercial', { exact: true }).fill('Modelo E2E ' + suffix);
+  await model.getByLabel('Marca', { exact: true }).fill('Marca E2E');
+  await model.getByLabel('Modelo', { exact: true }).fill('Classic');
+  await model.getByLabel('Categoría', { exact: true }).fill('Casual');
+  await model.getByRole('button', { name: 'Guardar modelo', exact: true }).click();
+  await expect(page.getByText('Modelo guardado.', { exact: true })).toBeVisible();
+  const variant = page.getByRole('form', { name: 'Variante de calzado' });
+  const sku = 'SKU-24-' + suffix.toUpperCase();
+  await variant.getByLabel('SKU de variante', { exact: true }).fill(sku);
+  await variant.getByLabel('Código de barras', { exact: true }).fill('E2E-' + suffix);
+  await variant.getByLabel('Talla', { exact: true }).fill('24.5');
+  await variant.getByLabel('Color', { exact: true }).fill('Negro');
+  await variant.getByLabel('Precio MXN', { exact: true }).fill('999.90');
+  await variant.getByLabel('Costo MXN', { exact: true }).fill('500');
+  await variant.getByRole('button', { name: 'Guardar variante', exact: true }).click();
+  await expect(page.getByText('Variante guardada.', { exact: true })).toBeVisible();
+  await page.reload();
+  const row = page.getByRole('row').filter({ hasText: sku });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('24.5');
+  await expect(row).toContainText('999.90');
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
+  await row.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('catalog-variant.png') });
+  await row.getByRole('button', { name: 'Editar variante', exact: true }).click();
+  await page
+    .getByRole('form', { name: 'Variante de calzado' })
+    .getByLabel('Variante activa', { exact: true })
+    .uncheck();
+  await page
+    .getByRole('form', { name: 'Variante de calzado' })
+    .getByRole('button', { name: 'Guardar variante', exact: true })
+    .click();
+  await expect(page.getByText('Variante guardada.', { exact: true })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Estado', exact: true }).selectOption('false');
+  await expect(page.getByRole('row').filter({ hasText: sku })).toContainText('Inactivo');
 });

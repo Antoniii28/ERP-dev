@@ -1,3 +1,4 @@
+import { CatalogPage } from './screens/CatalogPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { ProtectedRoute } from './auth/ProtectedRoute';
@@ -27,6 +28,7 @@ const App = () => (
         <Route path="/users" element={<UsersPage />} />
         <Route path="/roles" element={<RolesPage />} />
         <Route path="/organizations" element={<OrganizationsPage />} />
+        <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/operations" element={<CoreOperationsPage />} />
         <Route path="/commercial" element={<CommercialPage />} />
         <Route path="/reports" element={<ReportsPage />} />

@@ -18,7 +18,7 @@
     "dev:mobile": "npm run start --workspace @erp/mobile",
     "db:memory": "tsx scripts/dev-db.ts",
     "build": "npm run build --workspaces --if-present",
-    "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces --if-present",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tests/e2e/tsconfig.json && npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

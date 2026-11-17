@@ -1,3 +1,4 @@
+import { catalogRouter } from './catalog.js';
 import { Router } from 'express';
 
 import { authenticate, requireAnyPermission } from '../middlewares/auth.js';
@@ -47,3 +48,5 @@ apiRouter.use('/branches', branchesRouter);
 apiRouter.use('/', coreOperationsRouter);
 apiRouter.use('/', commercialRouter);
 apiRouter.use('/', insightsRouter);
+
+apiRouter.use('/catalog', catalogRouter);

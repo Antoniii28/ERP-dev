@@ -32,7 +32,7 @@ export const authenticate = async (
     if (!user || !user.isActive || payload.ver !== (user.sessionVersion ?? 0))
       throw new AuthenticationError();
     const companyId = user.companyId ? String(user.companyId) : undefined;
-    await ensureActiveCompany(companyId);
+    await ensureActiveCompany(companyId, true);
     const roles = effectiveRoles(user.roleIds as unknown as ActiveRole[], companyId);
     req.auth = {
       userId: payload.sub,

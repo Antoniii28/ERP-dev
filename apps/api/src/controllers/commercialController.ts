@@ -59,7 +59,12 @@ export const createSale = wrap(async (req, res) => {
   )
     throw new ValidationError('Cliente no válido');
   if (!isValidObjectId(productId)) throw new ValidationError('Producto no válido');
-  const product = await ProductModel.findOne({ _id: productId, companyId, isActive: true }).lean();
+  const product = await ProductModel.findOne({
+    _id: productId,
+    companyId,
+    isActive: true,
+    kind: { $ne: 'style' },
+  }).lean();
   if (!product) throw new ValidationError('Producto no válido');
   const sale = await mongoose.connection.transaction(async (session) => {
     const stock = await InventoryModel.findOneAndUpdate(
@@ -133,7 +138,12 @@ export const createPurchase = wrap(async (req, res) => {
     throw new ValidationError('Proveedor no válido');
   if (
     !isValidObjectId(productId) ||
-    !(await ProductModel.exists({ _id: productId, companyId, isActive: true }))
+    !(await ProductModel.exists({
+      _id: productId,
+      companyId,
+      isActive: true,
+      kind: { $ne: 'style' },
+    }))
   )
     throw new ValidationError('Producto no válido');
   const purchase = await mongoose.connection.transaction(async (session) => {

@@ -58,3 +58,27 @@ No se considera terminada la fase hasta repetir tipos, lint, pruebas, build y au
 - Dependencias: cero críticas/altas; tres moderadas de Expo/fingerprint/minimatch quedan como P2 documentado.
 - NO VERIFICADO: instalación en dispositivo Android, entrega real de correo y ejecución de CI en GitHub.
 - No se modificaron datos reales, main ni los APK. La siguiente fase es catálogo/variantes según el diseño documentado.
+
+## Cierre de Fase 2 — catálogo de calzado
+Implementado:
+- Product.kind inmutable (legacy/style); no se convierten registros existentes.
+- Modelos con marca, modelo, categoría y fotografías por URL HTTP/HTTPS.
+- Variantes con SKU, talla/sistema MX/EU/US/UK/CM, color, barcode opcional, precios/costo, mínimo y estado.
+- Índices por empresa y reservas de SKU entre productos heredados y variantes; identificadores históricos no se reasignan.
+- API GET/POST/PATCH con RBAC, tenant scope, transacciones/auditoría, filtros literales escapados y paginación acotada.
+- Pantalla Web funcional /catalog, edición y desactivación, filtros por empresa/estado/marca/categoría y búsqueda; UI responsive y tabla desplazable.
+- Contratos de catálogo en packages/types; proyectos de tipos separados para E2E (DOM) y servidor.
+- Los modelos padre se excluyen de ventas/stock heredados y de alertas de stock que no les corresponden.
+- Arranque API espera índices únicos; fixtures aislados esperan las mismas restricciones.
+
+Evidencia:
+- PASS 61/61 pruebas Vitest, seis archivos, incluyendo 16 casos de catálogo.
+- PASS 10/10 E2E escritorio/móvil Web: crear modelo, crear variante, recargar/persistir y desactivar.
+- PASS typecheck raíz/API/Web/móvil/E2E, lint sin errores/advertencias y build Web.
+- Capturas desktop/móvil inspeccionadas; no hay desbordamiento horizontal del documento en el caso E2E.
+- La primera ejecución de catálogo falló por timeout de arranque y otra por timeout de teardown de MongoDB, antes del gate exitoso. Se ajustó exclusivamente el presupuesto de infraestructura (hooks 60 s y dos workers), sin omitir casos ni debilitar aserciones.
+
+Alcance pendiente:
+El catálogo no crea existencias por sí solo. Inventario por variante, transferencias, carrito multirrenglón, recepción y devoluciones se implementarán en Fase 3.
+Fotografías se registran por URL; no hay servicio de subida de archivos ni asignación de códigos GS1.
+No se han modificado datos reales ni generado/subido nuevos APK.
