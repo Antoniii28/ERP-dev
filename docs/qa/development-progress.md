@@ -134,3 +134,21 @@ Gate:
 - Un intento E2E anterior tuvo 20 PASS y dos fallos de selector al pasar de texto a input en edición. Se corrigió el selector sobre DOM observado y se añadió aserción del valor editado; la regresión completa posterior aprobó.
 - QA PDF: PyMuPDF 2.1 instalado exclusivamente en directorio temporal del sistema, sin dependencias Python dentro del ERP. Dos PDFs reabiertos, texto extraído y páginas renderizadas/inspeccionadas.
 Pendientes externos: entrega real de correo, validación Android en dispositivo y servicios bancarios/fiscales; los comprobantes y métodos de pago son administrativos.
+
+## Retoma verificada — 2026-11-17
+
+Rama feature/shoe-store-stabilization, HEAD inicial 0315e53, seis commits propios desde dcb9ca73. GitHub compara la referencia feature/preproduction-hardening con dcb9ca73 como idéntica (ahead/behind 0). Se conservaron todos los cambios móviles/comerciales pendientes y los dos APK heredados sin seguimiento.
+
+Fases 1–4 completas dentro del alcance documentado y con gates históricos anteriores. Fase 5 implementa consulta nativa de variantes, stock por sucursal y compras; no equivale a POS móvil ni a aceptación en dispositivo. Fase 6 pendiente del gate sobre los cambios actuales.
+
+Correcciones finales: reintentos idempotentes de la pantalla comercial heredada y de finanzas manuales; sesiones móviles con almacenamiento atómico, refresh compartido, errores transitorios y protección contra respuestas de otra sesión. El modo test de correo no contacta proveedores aunque exista una clave configurada.
+
+Verificaciones en esta retoma: PASS typecheck completo; PASS lint; PASS 21 pruebas unitarias móviles/generación/correo. Los resultados anteriores de 93 PASS/18 omitidas por fallo de arranque y 109 PASS/2 timeouts no fueron gates aprobados. Se conserva la exigencia de aserciones y timeouts de casos comerciales. Solo se amplió el presupuesto de arranque de MongoDB efímero y el teardown seguro.
+
+Android: FAIL anterior confirmado en log daemon-28844 (Gradle 9.4.1), Ninja mkdir de codegen alcanzaba 260 caracteres. Staging corto solo no bastó; CMAKE_OBJECT_PATH_MAX=128 resultó demasiado pequeño para directorios base y tampoco resolvió el build. Se ajusta a 240 en copia QA, con compilación ARM64 en curso. Véase android-validation.md. La interfaz nativa permanece BLOCKED por ANR del launcher/System UI y ADB no autorizado, antes de instalar JAFORA.
+
+Resultado Android retomado: PASS npm.cmd run mobile:build:qa, BUILD SUCCESSFUL in 5m 21s; 463 tareas (25 ejecutadas, 438 actualizadas). APK debug ARM64 en .qa-android/native-4e32d90c8d/android/app/build/outputs/apk/debug/app-debug.apk, 91798785 bytes, SHA-256 45596b5697a3c13a1d5f2cdb248e2a9517d707d0c42acb3c59ffa31621f4b2c9. No se sube ni distribuye. El límite 128 falló porque era menor que algunos directorios base; 240 produjo nombres con hash de CMake y permitió completar Ninja. Interfaz nativa BLOCKED por emulador/ADB, independiente del build PASS.
+
+Gate actual posterior al build nativo: PASS npm.cmd ci --cache .npm-cache --no-audit (961 paquetes, 8 min); PASS npm.cmd test (114/114, 11 archivos, 47,45 s, sin omisiones); PASS npm.cmd audit --audit-level=high (cero altas/críticas, tres moderadas Expo/fingerprint/minimatch). Ningún npm audit fix fue ejecutado. La demora de instalación correspondió a descarga del binario oficial MongoDB 8.2.6; el dominio respondió HTTP 200.
+
+Gate consolidado posterior a npm ci: PASS typecheck (raíz, E2E, tests móviles y workspaces), PASS lint, PASS build Web Vite 8.3.8; PASS 22 E2E escritorio/móvil Web (1,5 min), incluidos PDF, tenant/RBAC y persistencia; PASS bundle Android dist-gate6 (1296 módulos, 2,9 MB). El primer intento E2E falló antes de ejecutar casos por uv_os_get_passwd ENOMEM de tsx en sandbox; el mismo comando con permisos del sistema arrancó y aprobó todos los casos, sin cambios en pruebas.

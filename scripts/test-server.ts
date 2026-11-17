@@ -13,7 +13,10 @@ process.env.WEB_URL = 'http://127.0.0.1:5178';
 process.env.VITE_API_URL = 'http://127.0.0.1:4610/api/v1';
 delete process.env.RESEND_API_KEY;
 delete process.env.BOOTSTRAP_TOKEN;
-const db = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+const db = await MongoMemoryReplSet.create({
+  replSet: { count: 1 },
+  instanceOpts: [{ launchTimeout: 60000 }],
+});
 process.env.MONGODB_URI = db.getUri();
 const { app } = await import('../apps/api/src/app.js');
 const { CompanyModel } = await import('../apps/api/src/models/Company.js');

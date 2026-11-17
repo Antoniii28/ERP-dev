@@ -15,7 +15,10 @@ const password = 'SyntheticPassword123';
 const auth = (token: string) => ({ Authorization: 'Bearer ' + token });
 
 beforeAll(async () => {
-  db = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  db = await MongoMemoryReplSet.create({
+    replSet: { count: 1 },
+    instanceOpts: [{ launchTimeout: 60000 }],
+  });
   process.env.MONGODB_URI = db.getUri();
   process.env.NODE_ENV = 'test';
   ({ app } = await import('../../apps/api/src/app.js'));
@@ -26,7 +29,7 @@ beforeAll(async () => {
   security = await import('../../apps/api/src/utils/security.js');
   authService = await import('../../apps/api/src/services/authService.js');
   await mongoose.connect(db.getUri());
-}, 60000);
+}, 120000);
 afterEach(async () => {
   // Only this private replica set is ever connected in this test process.
   if (mongoose.connection.db) await mongoose.connection.db.dropDatabase();

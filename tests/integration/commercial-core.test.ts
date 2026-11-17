@@ -35,7 +35,10 @@ const allPermissions = [
 ];
 
 beforeAll(async () => {
-  replset = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
+  replset = await MongoMemoryReplSet.create({
+    replSet: { count: 1, storageEngine: 'wiredTiger' },
+    instanceOpts: [{ launchTimeout: 60000 }],
+  });
   process.env.NODE_ENV = 'test';
   process.env.MONGODB_URI = replset.getUri();
   process.env.JWT_SECRET = 'qa-access-secret-12345678901234567890';
@@ -57,7 +60,7 @@ beforeAll(async () => {
   ({ createToken, hashPassword } = await import('../../apps/api/src/utils/security.js'));
 
   await mongoose.connect(process.env.MONGODB_URI);
-}, 60_000);
+}, 120_000);
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -66,7 +69,7 @@ afterEach(async () => {
 
 afterAll(async () => {
   await mongoose.disconnect();
-  await replset.stop();
+  await replset?.stop();
 });
 
 async function tenant(name = 'A', permissions = allPermissions) {

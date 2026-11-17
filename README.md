@@ -40,9 +40,10 @@ Los tokens anteriores al endurecimiento de noviembre de 2026 requieren nuevo ini
 La recuperación necesita un proveedor de correo configurado; HTTP 200 no demuestra entrega.
 
 ## Estado y continuidad
-La Fase 1 de estabilización tiene verificaciones locales registradas. El diseño de variantes es aditivo y conserva documentos heredados. No se certifica un sistema de zapatería completo hasta implementar y probar las fases siguientes.
+Las fases 1–4 están implementadas y tienen gates locales registrados: seguridad, catálogo de variantes, inventario/comercio y reportes. La fase 5 añade consultas móviles y sesiones robustas; la fase 6 consolida validación y entrega. La aceptación en dispositivo Android y la entrega real de correo siguen pendientes. El diseño es aditivo y conserva documentos heredados.
 - [Progreso y evidencia](docs/qa/development-progress.md)
 - [Diseño de zapatería](docs/architecture/shoe-store-design.md)
+- [Validación Android](docs/qa/android-validation.md)
 - [Seguridad de dependencias](docs/qa/dependency-security.md)
 - [Contexto y protocolo](docs/CONTEXTO_MAESTRO_JAFORA_ERP.md)
 

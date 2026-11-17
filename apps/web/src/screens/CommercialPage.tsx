@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
 
 type Company = { _id: string; name: string };
@@ -66,6 +66,7 @@ export const CommercialPage = () => {
     });
   const [saving, setSaving] = useState<string | null>(null),
     [success, setSuccess] = useState('');
+  const submissionKeys = useRef(new Map<string, { payload: string; key: string }>());
   const load = useCallback(async () => {
     try {
       setError('');
@@ -114,7 +115,17 @@ export const CommercialPage = () => {
       setError('');
       setSuccess('');
       setSaving(kind);
-      await api(path, { method: 'POST', body: JSON.stringify(data) });
+      const payload = JSON.stringify(data);
+      let submission = submissionKeys.current.get(kind);
+      if (!submission || submission.payload !== payload) {
+        submission = { payload, key: crypto.randomUUID() };
+        submissionKeys.current.set(kind, submission);
+      }
+      await api(path, {
+        method: 'POST',
+        body: JSON.stringify({ ...data, idempotencyKey: submission.key }),
+      });
+      submissionKeys.current.delete(kind);
       if (kind === 'sale') {
         setSale((x) => ({ ...x, customerId: '', productId: '', quantity: 1 }));
         setSuccess('Venta registrada correctamente. Inventario y finanzas fueron actualizados.');

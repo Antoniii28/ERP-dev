@@ -1,6 +1,7 @@
+import { executeOperation } from '../services/operationService.js';
 import { createTrade, reverseTrade } from '../services/tradeService.js';
 import type { NextFunction, Response } from 'express';
-import mongoose, { isValidObjectId } from 'mongoose';
+import { isValidObjectId } from 'mongoose';
 import { scopedCompanyId, type AuthRequest } from '../middlewares/auth.js';
 import { ValidationError } from '../middlewares/errorHandler.js';
 import { BranchModel } from '../models/Branch.js';
@@ -48,14 +49,12 @@ export const listSales = wrap(async (req, res) => {
 export const createSale = wrap(async (req, res) => {
   const companyId = scopedCompanyId(req, req.body.companyId)!;
   const result = await createTrade('sale', req.auth!.userId, { ...req.body, companyId });
-  res
-    .status(result.replayed ? 200 : 201)
-    .json({
-      success: true,
-      data: result.document,
-      replayed: result.replayed,
-      message: 'Venta registrada',
-    });
+  res.status(result.replayed ? 200 : 201).json({
+    success: true,
+    data: result.document,
+    replayed: result.replayed,
+    message: 'Venta registrada',
+  });
 });
 export const listPurchases = wrap(async (req, res) => {
   const data = await PurchaseModel.find(filterFor(req))
@@ -69,14 +68,12 @@ export const listPurchases = wrap(async (req, res) => {
 export const createPurchase = wrap(async (req, res) => {
   const companyId = scopedCompanyId(req, req.body.companyId)!;
   const result = await createTrade('purchase', req.auth!.userId, { ...req.body, companyId });
-  res
-    .status(result.replayed ? 200 : 201)
-    .json({
-      success: true,
-      data: result.document,
-      replayed: result.replayed,
-      message: 'Compra registrada',
-    });
+  res.status(result.replayed ? 200 : 201).json({
+    success: true,
+    data: result.document,
+    replayed: result.replayed,
+    message: 'Compra registrada',
+  });
 });
 export const cancelSale = wrap(async (req, res) => {
   const companyId = scopedCompanyId(req, req.body.companyId)!;
@@ -124,25 +121,41 @@ export const listFinance = wrap(async (req, res) => {
 });
 export const createFinanceEntry = wrap(async (req, res) => {
   const companyId = scopedCompanyId(req, req.body.companyId)!;
-  await context(companyId, req.body.branchId);
-  const item = await mongoose.connection.transaction(async (session) => {
-    const [entry] = await FinanceEntryModel.create(
-      [{ ...req.body, companyId, amount: money(req.body.amount), sourceType: 'manual' }],
-      { session },
-    );
-    if (!entry) throw new Error('No se pudo crear el movimiento');
-    await writeAudit(
-      {
-        actorId: req.auth!.userId,
-        companyId,
-        action: 'finance.manual.create',
-        entityType: 'FinanceEntry',
-        entityId: entry._id,
-        metadata: { branchId: entry.branchId, type: entry.type, amount: entry.amount },
-      },
-      session,
-    );
-    return entry;
-  });
-  res.status(201).json({ success: true, data: item, message: 'Movimiento registrado' });
+  const result = await executeOperation(
+    {
+      companyId,
+      actorId: req.auth!.userId,
+      kind: 'finance.manual.create',
+      key: req.body.idempotencyKey,
+      payload: req.body,
+    },
+    async (session) => {
+      await context(companyId, req.body.branchId);
+      const [entry] = await FinanceEntryModel.create(
+        [{ ...req.body, companyId, amount: money(req.body.amount), sourceType: 'manual' }],
+        { session },
+      );
+      if (!entry) throw new Error('No se pudo crear el movimiento');
+      await writeAudit(
+        {
+          actorId: req.auth!.userId,
+          companyId,
+          action: 'finance.manual.create',
+          entityType: 'FinanceEntry',
+          entityId: entry._id,
+          metadata: { branchId: entry.branchId, type: entry.type, amount: entry.amount },
+        },
+        session,
+      );
+      return entry._id;
+    },
+  );
+  res
+    .status(result.replayed ? 200 : 201)
+    .json({
+      success: true,
+      data: await FinanceEntryModel.findOne({ _id: result.id, companyId }).lean(),
+      replayed: result.replayed,
+      message: 'Movimiento registrado',
+    });
 });

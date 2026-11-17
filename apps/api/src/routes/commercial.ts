@@ -58,6 +58,7 @@ const reversal = z.strictObject({
   idempotencyKey: key,
 });
 const finance = z.object({
+  idempotencyKey: key.optional(),
   companyId: id,
   branchId: id,
   type: z.enum(['income', 'expense']),

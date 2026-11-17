@@ -3,6 +3,8 @@ import { env } from '../config/index.js';
 type PasswordResetEmail = { to: string; name: string; resetUrl: string };
 
 export const sendPasswordResetEmail = async ({ to, name, resetUrl }: PasswordResetEmail) => {
+  // Tests must never contact a mail provider, even if a developer has a real key.
+  if (env.NODE_ENV === 'test') return;
   if (!env.RESEND_API_KEY) {
     if (env.NODE_ENV === 'production') throw new Error('RESEND_API_KEY no está configurada');
     console.warn('Password reset email skipped: email provider not configured');

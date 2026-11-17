@@ -836,3 +836,54 @@ describe('Master record lifecycle', () => {
     expect((await CustomerModel.findById(saved._id).lean())?.isActive).toBe(true);
   });
 });
+
+describe('Manual finance retry safety', () => {
+  it('commits one financial entry and audit for concurrent retries and rejects changed payloads', async () => {
+    const a = await fixture('A', ['finance.create']);
+    const body = {
+      companyId: String(a.company._id),
+      branchId: String(a.branch._id),
+      type: 'expense',
+      category: 'Synthetic reconciliation',
+      amount: 12.34,
+      idempotencyKey: 'finance-key-0001',
+    };
+    const post = (extra: Record<string, unknown> = {}) =>
+      request(app)
+        .post('/api/v1/finance')
+        .set(headers(a))
+        .send({ ...body, ...extra });
+    const results = await Promise.all([post(), post()]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 201]);
+    const { FinanceEntryModel } = await import('../../apps/api/src/models/FinanceEntry.js');
+    expect(await FinanceEntryModel.countDocuments()).toBe(1);
+    expect(await AuditLogModel.countDocuments()).toBe(1);
+    expect((await post({ amount: 15 })).status).toBe(409);
+    expect((await FinanceEntryModel.findOne().lean())?.amount).toBe(12.34);
+  });
+  it('rolls back an untraceable manual entry and permits retry after the failure', async () => {
+    const a = await fixture('A', ['finance.create']);
+    const post = () =>
+      request(app)
+        .post('/api/v1/finance')
+        .set(headers(a))
+        .send({
+          companyId: String(a.company._id),
+          branchId: String(a.branch._id),
+          type: 'income',
+          category: 'Synthetic correction',
+          amount: 10,
+          idempotencyKey: 'finance-key-0002',
+        });
+    vi.spyOn(AuditLogModel, 'create').mockRejectedValueOnce(
+      new Error('Synthetic finance audit failure'),
+    );
+    expect((await post()).status).toBe(500);
+    const { FinanceEntryModel } = await import('../../apps/api/src/models/FinanceEntry.js');
+    expect(await FinanceEntryModel.countDocuments()).toBe(0);
+    expect(await OperationReceiptModel.countDocuments()).toBe(0);
+    vi.restoreAllMocks();
+    expect((await post()).status).toBe(201);
+    expect(await FinanceEntryModel.countDocuments()).toBe(1);
+  });
+});
