@@ -102,3 +102,18 @@ Validación ejecutada:
 - No se accedió a MongoDB real ni se tocaron los APK.
 
 Pendiente dentro de Fase 3: órdenes con recepción parcial. Fase 4 ampliará dashboard/reportes de variantes y sucursales. La exportación Android más reciente sigue siendo la de Fase 1; no se presenta como prueba de estas pantallas Web.
+
+## Cierre de Fase 3 — órdenes y recepciones
+- PurchaseOrder guarda líneas, costos acordados, cantidades recibidas y estado ordered/partial/received/cancelled sin modificar stock ni finanzas al crear.
+- Recepciones parciales POST /purchase-orders/:id/receive generan Purchase enlazada, ledger, existencias, egreso y auditoría juntos. Se rechaza sobre-recepción incluso concurrente.
+- Cancelar el pendiente conserva entregas anteriores; cancelar una compra recibida actualiza los contadores de su orden en la misma transacción.
+- Web permite crear órdenes desde /pos y consultar/recibir/cerrar en /purchase-orders; lectura de detalles conserva permisos.
+- Permisos purchases.receive y purchases.cancel son explícitos, no se conceden automáticamente a roles existentes.
+- ESLint excluye artefactos de Playwright y bundles generados; se resolvió un ENOENT al recorrer test-results mientras Playwright recreaba su directorio.
+
+Gate final:
+- PASS 85 pruebas Vitest, 7 archivos.
+- PASS 18 E2E escritorio/móvil Web, incluidos creación de orden, recepción parcial y cierre; captura móvil inspeccionada.
+- PASS typecheck completo, lint sin errores/advertencias y build Web.
+- Sin migraciones, cambios de datos reales, APK nuevos, push ni despliegue.
+Siguiente: Fase 4, reportes y dashboard conscientes de variantes, sucursales y compensaciones; después adaptación móvil y validación final.

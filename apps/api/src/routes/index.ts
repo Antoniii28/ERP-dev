@@ -1,3 +1,4 @@
+import { purchaseOrdersRouter } from './purchaseOrders.js';
 import { stockRouter } from './stock.js';
 import { catalogRouter } from './catalog.js';
 import { Router } from 'express';
@@ -36,6 +37,7 @@ apiRouter.get(
     'sales.create',
     'purchases.read',
     'purchases.create',
+    'purchases.receive',
     'finance.read',
     'finance.create',
   ]),
@@ -54,3 +56,5 @@ apiRouter.use('/', insightsRouter);
 apiRouter.use('/catalog', catalogRouter);
 
 apiRouter.use('/stock', stockRouter);
+
+apiRouter.use('/purchase-orders', purchaseOrdersRouter);

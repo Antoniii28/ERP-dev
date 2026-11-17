@@ -29,6 +29,12 @@ const groups: Group[] = [
         ],
       },
       {
+        to: '/purchase-orders',
+        label: 'Órdenes y recepciones',
+        icon: '+',
+        permissions: ['purchases.read', 'purchases.create', 'purchases.receive'],
+      },
+      {
         to: '/stock',
         label: 'Inventario por sucursal',
         icon: '#',

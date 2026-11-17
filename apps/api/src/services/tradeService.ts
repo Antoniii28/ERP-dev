@@ -1,3 +1,4 @@
+import { PurchaseOrderModel } from '../models/PurchaseOrder.js';
 import type { ClientSession, Types } from 'mongoose';
 import { ValidationError } from '../middlewares/errorHandler.js';
 import { SaleModel } from '../models/Sale.js';
@@ -275,6 +276,28 @@ export const reverseTrade = async (
           session,
         );
         if (kind === 'sale') line.set('returnedQuantity', already + selected.quantity);
+      }
+      if (kind === 'purchase' && document.get('orderId')) {
+        const order = await PurchaseOrderModel.findOne({
+          _id: document.get('orderId'),
+          companyId,
+        }).session(session);
+        if (!order) throw new ValidationError('No se encontró la orden de la recepción');
+        for (const line of document.items) {
+          const index = line.get('orderLine') as number | undefined;
+          if (
+            index === undefined ||
+            !order.items[index] ||
+            order.items[index]!.receivedQuantity < line.quantity
+          )
+            throw new ValidationError('Recepción inconsistente con su orden');
+          order.items[index]!.receivedQuantity -= line.quantity;
+        }
+        if (order.status !== 'cancelled')
+          order.status = order.items.every((line) => line.receivedQuantity === 0)
+            ? 'ordered'
+            : 'partial';
+        await order.save({ session });
       }
       if (action === 'cancel') document.status = 'cancelled';
       if (kind === 'sale')

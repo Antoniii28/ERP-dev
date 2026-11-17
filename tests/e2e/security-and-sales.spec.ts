@@ -236,3 +236,63 @@ test('seller checks out a server-priced cart and views its receipt', async ({ pa
   ).toBeVisible();
   await expect(page.getByRole('button', { name: /^Cancelar [a-f0-9]{24}$/ })).toHaveCount(0);
 });
+
+test('places an order, receives part of it and closes the undelivered remainder', async ({
+  page,
+}, testInfo) => {
+  await login(page, 'admin');
+  await page.goto('/pos');
+  await page
+    .getByRole('combobox', { name: 'Tipo de operación', exact: true })
+    .selectOption('purchase');
+  await page
+    .getByRole('combobox', { name: 'Empresa', exact: true })
+    .selectOption({ label: 'Zapateria sintetica E2E' });
+  await page
+    .getByRole('combobox', { name: 'Sucursal', exact: true })
+    .selectOption({ label: 'Sucursal de prueba' });
+  await page
+    .getByRole('combobox', { name: 'Modalidad de compra', exact: true })
+    .selectOption('order');
+  await page.getByRole('button', { name: 'Agregar E2E-SHOE', exact: true }).click();
+  await page.getByLabel('Cantidad E2E-SHOE', { exact: true }).fill('5');
+  await page.getByRole('button', { name: 'Crear orden', exact: true }).click();
+  await expect(
+    page.getByText('Orden creada. No se modificaron existencias ni finanzas.', { exact: true }),
+  ).toBeVisible();
+  const receipt = page
+    .getByRole('heading', { name: 'Comprobante administrativo', exact: true })
+    .locator('..');
+  const id = (await receipt.locator('p').first().innerText()).split(' · ')[1]!;
+  await page.goto('/purchase-orders');
+  await page
+    .getByRole('combobox', { name: 'Empresa', exact: true })
+    .selectOption({ label: 'Zapateria sintetica E2E' });
+  await page
+    .getByRole('combobox', { name: 'Sucursal', exact: true })
+    .selectOption({ label: 'Sucursal de prueba' });
+  await page.getByRole('button', { name: 'Recibir ' + id, exact: true }).click();
+  await page.getByLabel('Recibir E2E-SHOE', { exact: true }).fill('2');
+  await page
+    .getByLabel('Motivo o referencia de entrega', { exact: true })
+    .fill('Entrega sintetica ' + testInfo.project.name);
+  await page.getByRole('button', { name: 'Confirmar recepción', exact: true }).click();
+  await expect(
+    page.getByText('Recepción registrada en inventario, compras y finanzas.', { exact: true }),
+  ).toBeVisible();
+  const row = page
+    .getByRole('region', { name: 'Órdenes registradas' })
+    .getByRole('row')
+    .filter({ hasText: id });
+  await expect(row.getByRole('cell', { name: 'partial', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar ' + id, exact: true }).click();
+  await page
+    .getByLabel('Motivo o referencia de entrega', { exact: true })
+    .fill('Cerrar pendiente sintetico');
+  await page.getByRole('button', { name: 'Confirmar cierre del pendiente', exact: true }).click();
+  await expect(row.getByRole('cell', { name: 'cancelled', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.screenshot({ path: testInfo.outputPath('purchase-order.png'), fullPage: true });
+});

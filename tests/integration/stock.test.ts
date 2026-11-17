@@ -513,3 +513,156 @@ describe('Multiline variant commerce', () => {
     expect((await SaleModel.findById(sale.body.data._id).lean())?.status).toBe('completed');
   });
 });
+
+const orderPermissions = [...tradePermissions, 'purchases.receive'];
+const placeOrder = (a: Fixture, extra: Record<string, unknown> = {}) =>
+  request(app)
+    .post('/api/v1/purchase-orders')
+    .set(headers(a))
+    .send({
+      companyId: String(a.company._id),
+      branchId: String(a.branch._id),
+      items: [{ variantId: String(a.variant._id), quantity: 10, unitCost: 40 }],
+      idempotencyKey: 'order-000001',
+      ...extra,
+    });
+const receiveOrder = (a: Fixture, id: string, extra: Record<string, unknown> = {}) =>
+  request(app)
+    .post('/api/v1/purchase-orders/' + id + '/receive')
+    .set(headers(a))
+    .send({
+      companyId: String(a.company._id),
+      lines: [{ line: 0, quantity: 4 }],
+      reason: 'Synthetic receipt',
+      idempotencyKey: 'receive-0001',
+      ...extra,
+    });
+describe('Purchase orders and partial receiving', () => {
+  it('creates an order without stock or finance and receives only delivered quantities', async () => {
+    const a = await fixture('A', orderPermissions),
+      order = await placeOrder(a);
+    expect(order.status).toBe(201);
+    expect(await qty(a)).toBe(0);
+    const { FinanceEntryModel } = await import('../../apps/api/src/models/FinanceEntry.js');
+    expect(await FinanceEntryModel.countDocuments()).toBe(0);
+    const first = await receiveOrder(a, order.body.data._id);
+    expect(first.status).toBe(201);
+    expect(first.body.data.total).toBe(160);
+    expect(await qty(a)).toBe(4);
+    expect((await receiveOrder(a, order.body.data._id)).status).toBe(200);
+    expect(await qty(a)).toBe(4);
+    const { PurchaseOrderModel } = await import('../../apps/api/src/models/PurchaseOrder.js');
+    expect((await PurchaseOrderModel.findById(order.body.data._id).lean())?.status).toBe('partial');
+    expect(
+      (
+        await receiveOrder(a, order.body.data._id, {
+          lines: [{ line: 0, quantity: 6 }],
+          idempotencyKey: 'receive-0002',
+        })
+      ).status,
+    ).toBe(201);
+    expect(await qty(a)).toBe(10);
+    expect((await PurchaseOrderModel.findById(order.body.data._id).lean())?.status).toBe(
+      'received',
+    );
+    expect(
+      (await receiveOrder(a, order.body.data._id, { idempotencyKey: 'receive-extra' })).status,
+    ).toBe(400);
+  });
+  it('prevents concurrent over-receiving and duplicate lines', async () => {
+    const a = await fixture('A', orderPermissions),
+      order = await placeOrder(a),
+      id = order.body.data._id;
+    expect(
+      (
+        await receiveOrder(a, id, {
+          lines: [
+            { line: 0, quantity: 1 },
+            { line: 0, quantity: 1 },
+          ],
+        })
+      ).status,
+    ).toBe(400);
+    const results = await Promise.all([
+      receiveOrder(a, id, { lines: [{ line: 0, quantity: 7 }], idempotencyKey: 'delivery-one' }),
+      receiveOrder(a, id, { lines: [{ line: 0, quantity: 7 }], idempotencyKey: 'delivery-two' }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 400]);
+    expect(await qty(a)).toBe(7);
+  });
+  it('rolls back receipt, order counters and stock on financial failure', async () => {
+    const a = await fixture('A', orderPermissions),
+      order = await placeOrder(a);
+    const { FinanceEntryModel } = await import('../../apps/api/src/models/FinanceEntry.js');
+    vi.spyOn(FinanceEntryModel, 'create').mockRejectedValueOnce(
+      new Error('Synthetic receipt failure'),
+    );
+    expect((await receiveOrder(a, order.body.data._id)).status).toBe(500);
+    expect(await qty(a)).toBe(0);
+    const { PurchaseOrderModel } = await import('../../apps/api/src/models/PurchaseOrder.js');
+    expect(
+      (await PurchaseOrderModel.findById(order.body.data._id).lean())?.items[0]?.receivedQuantity,
+    ).toBe(0);
+  });
+  it('cancels only the outstanding order and preserves received merchandise', async () => {
+    const a = await fixture('A', orderPermissions),
+      order = await placeOrder(a);
+    await receiveOrder(a, order.body.data._id);
+    const response = await request(app)
+      .post('/api/v1/purchase-orders/' + order.body.data._id + '/cancel')
+      .set(headers(a))
+      .send({
+        companyId: String(a.company._id),
+        reason: 'Close undelivered remainder',
+        idempotencyKey: 'cancel-order',
+      });
+    expect(response.status).toBe(200);
+    expect(response.body.data.status).toBe('cancelled');
+    expect(await qty(a)).toBe(4);
+    expect(
+      (await receiveOrder(a, order.body.data._id, { idempotencyKey: 'after-cancel' })).status,
+    ).toBe(400);
+  });
+  it('reopens received quantities when an associated purchase receipt is cancelled', async () => {
+    const a = await fixture('A', orderPermissions),
+      order = await placeOrder(a),
+      receipt = await receiveOrder(a, order.body.data._id);
+    const cancelled = await request(app)
+      .post('/api/v1/purchases/' + receipt.body.data._id + '/cancel')
+      .set(headers(a))
+      .send({
+        companyId: String(a.company._id),
+        reason: 'Reject received merchandise',
+        idempotencyKey: 'reject-receipt',
+      });
+    expect(cancelled.status).toBe(200);
+    expect(await qty(a)).toBe(0);
+    const { PurchaseOrderModel } = await import('../../apps/api/src/models/PurchaseOrder.js');
+    const saved = await PurchaseOrderModel.findById(order.body.data._id).lean();
+    expect(saved?.status).toBe('ordered');
+    expect(saved?.items[0]?.receivedQuantity).toBe(0);
+  });
+  it('enforces receiving permissions and tenant scope for order access', async () => {
+    const a = await fixture('A', orderPermissions),
+      b = await fixture('B', orderPermissions),
+      order = await placeOrder(a);
+    expect((await receiveOrder(b, order.body.data._id)).status).toBe(400);
+    const reader = await fixture('C', ['purchases.read']);
+    expect((await receiveOrder(reader, order.body.data._id)).status).toBe(403);
+    expect((await placeOrder(reader)).status).toBe(403);
+    const list = await request(app)
+      .get('/api/v1/purchase-orders')
+      .set(headers(b))
+      .query({ branchId: String(b.branch._id) });
+    expect(list.status).toBe(200);
+    expect(list.body.data.total).toBe(0);
+    expect(
+      (
+        await request(app)
+          .get('/api/v1/purchase-orders')
+          .set(headers(b))
+          .query({ companyId: String(a.company._id), branchId: String(a.branch._id) })
+      ).status,
+    ).toBe(403);
+  });
+});

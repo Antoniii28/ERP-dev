@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
 type Choice = { _id: string; name: string; companyId?: string };
@@ -67,6 +68,7 @@ export const TradeDeskPage = () => {
     [page, setPage] = useState(1),
     [total, setTotal] = useState(0),
     [items, setItems] = useState<Item[]>([]);
+  const [orderOnly, setOrderOnly] = useState(false);
   const [cart, setCart] = useState<Line[]>([]),
     [discount, setDiscount] = useState('0'),
     [method, setMethod] = useState('cash');
@@ -196,10 +198,15 @@ export const TradeDeskPage = () => {
     setError('');
     setSuccess('');
     try {
-      const doc = await api<Document>('/' + (kind === 'sale' ? 'sales' : 'purchases'), {
-        method: 'POST',
-        body: JSON.stringify({ ...payload, idempotencyKey: operationKey(payload) }),
-      });
+      const doc = await api<Document>(
+        kind === 'purchase' && orderOnly
+          ? '/purchase-orders'
+          : '/' + (kind === 'sale' ? 'sales' : 'purchases'),
+        {
+          method: 'POST',
+          body: JSON.stringify({ ...payload, idempotencyKey: operationKey(payload) }),
+        },
+      );
       setReceipt(doc);
       setCart([]);
       setDiscount('0');
@@ -207,7 +214,9 @@ export const TradeDeskPage = () => {
       setSuccess(
         kind === 'sale'
           ? 'Venta registrada con inventario y finanzas.'
-          : 'Compra recibida con inventario y finanzas.',
+          : orderOnly
+            ? 'Orden creada. No se modificaron existencias ni finanzas.'
+            : 'Compra recibida con inventario y finanzas.',
       );
       await load();
     } catch (e) {
@@ -271,6 +280,7 @@ export const TradeDeskPage = () => {
           <p>Carrito por talla y color, recepción inmediata y comprobantes administrativos.</p>
         </div>
       </header>
+      {purchaseCreate && <Link to="/purchase-orders">Consultar órdenes y recepciones</Link>}
       {error && (
         <p role="alert" className="form-error">
           {error}
@@ -403,7 +413,29 @@ export const TradeDeskPage = () => {
             </button>
           </section>
           <section className="panel">
-            <h2>{kind === 'sale' ? 'Carrito de venta' : 'Recepción de compra'}</h2>
+            <h2>
+              {kind === 'sale'
+                ? 'Carrito de venta'
+                : orderOnly
+                  ? 'Orden de compra'
+                  : 'Recepción de compra'}
+            </h2>
+            {kind === 'purchase' && (
+              <label>
+                Modalidad de compra
+                <select
+                  value={orderOnly ? 'order' : 'received'}
+                  disabled={saving}
+                  onChange={(e) => {
+                    setOrderOnly(e.target.value === 'order');
+                    key.current = null;
+                  }}
+                >
+                  <option value="received">Mercancía recibida</option>
+                  <option value="order">Orden sin recibir</option>
+                </select>
+              </label>
+            )}
             <form onSubmit={(e) => void checkout(e)}>
               <div className="catalog-table-wrap" role="region" aria-label="Carrito" tabIndex={0}>
                 <table>
@@ -537,10 +569,20 @@ export const TradeDeskPage = () => {
                 permisos y disponibilidad al guardar.
               </p>
               {kind === 'purchase' && (
-                <p>Esta operación registra mercancía ya recibida y su egreso completo.</p>
+                <p>
+                  {orderOnly
+                    ? 'La orden no registra existencias ni egresos hasta confirmar una recepción.'
+                    : 'Esta operación registra mercancía ya recibida y su egreso completo.'}
+                </p>
               )}
               <button type="submit" disabled={saving || !cart.length || loading}>
-                {saving ? 'Registrando…' : kind === 'sale' ? 'Cobrar venta' : 'Registrar recepción'}
+                {saving
+                  ? 'Registrando…'
+                  : kind === 'sale'
+                    ? 'Cobrar venta'
+                    : orderOnly
+                      ? 'Crear orden'
+                      : 'Registrar recepción'}
               </button>
             </form>
           </section>

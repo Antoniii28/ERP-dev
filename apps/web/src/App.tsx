@@ -1,3 +1,4 @@
+import { PurchaseOrdersPage } from './screens/PurchaseOrdersPage';
 import { TradeDeskPage } from './screens/TradeDeskPage';
 import { StockPage } from './screens/StockPage';
 import { CatalogPage } from './screens/CatalogPage';
@@ -30,6 +31,7 @@ const App = () => (
         <Route path="/users" element={<UsersPage />} />
         <Route path="/roles" element={<RolesPage />} />
         <Route path="/organizations" element={<OrganizationsPage />} />
+        <Route path="/purchase-orders" element={<PurchaseOrdersPage />} />
         <Route path="/pos" element={<TradeDeskPage />} />
         <Route path="/stock" element={<StockPage />} />
         <Route path="/catalog" element={<CatalogPage />} />
