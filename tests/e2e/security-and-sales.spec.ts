@@ -116,3 +116,123 @@ test('persists a footwear model and variant, then deactivates the variant', asyn
   await page.getByRole('combobox', { name: 'Estado', exact: true }).selectOption('false');
   await expect(page.getByRole('row').filter({ hasText: sku })).toContainText('Inactivo');
 });
+
+test('records and persists a stock adjustment with its ledger', async ({ page }, testInfo) => {
+  await login(page, 'admin');
+  await page.goto('/stock');
+  await page
+    .getByRole('combobox', { name: 'Empresa', exact: true })
+    .selectOption({ label: 'Zapateria sintetica E2E' });
+  await page
+    .getByRole('combobox', { name: 'Sucursal', exact: true })
+    .selectOption({ label: 'Sucursal de prueba' });
+  await page.getByRole('button', { name: 'Mover E2E-SHOE', exact: true }).click();
+  await page.getByLabel('Cantidad (+ entrada / - salida)', { exact: true }).fill('2');
+  const reason = 'Conteo sintetico ' + testInfo.project.name;
+  await page.getByLabel('Motivo', { exact: true }).fill(reason);
+  await page.getByRole('button', { name: 'Registrar movimiento', exact: true }).click();
+  await expect(
+    page.getByText('Movimiento registrado y existencias actualizadas', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Historial de inventario' })
+      .getByRole('cell', { name: reason, exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await page
+    .getByRole('combobox', { name: 'Empresa', exact: true })
+    .selectOption({ label: 'Zapateria sintetica E2E' });
+  await page
+    .getByRole('combobox', { name: 'Sucursal', exact: true })
+    .selectOption({ label: 'Sucursal de prueba' });
+  await expect(
+    page
+      .getByRole('region', { name: 'Historial de inventario' })
+      .getByRole('cell', { name: reason, exact: true }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+});
+
+test('checks out a cart and records a persisted purchase cancellation', async ({
+  page,
+}, testInfo) => {
+  await login(page, 'admin');
+  await page.goto('/pos');
+  await page
+    .getByRole('combobox', { name: 'Empresa', exact: true })
+    .selectOption({ label: 'Zapateria sintetica E2E' });
+  await page
+    .getByRole('combobox', { name: 'Sucursal', exact: true })
+    .selectOption({ label: 'Sucursal de prueba' });
+  await page
+    .getByRole('combobox', { name: 'Tipo de operación', exact: true })
+    .selectOption('purchase');
+  await page.getByRole('button', { name: 'Agregar E2E-SHOE', exact: true }).click();
+  await page.getByLabel('Cantidad E2E-SHOE', { exact: true }).fill('2');
+  await page.getByLabel('Costo E2E-SHOE', { exact: true }).fill('30');
+  await page.getByRole('button', { name: 'Registrar recepción', exact: true }).click();
+  await expect(
+    page.getByText('Compra recibida con inventario y finanzas.', { exact: true }),
+  ).toBeVisible();
+  const receipt = page
+    .getByRole('heading', { name: 'Comprobante administrativo', exact: true })
+    .locator('..');
+  await expect(receipt.getByText('Total: $ 60.00', { exact: true })).toBeVisible();
+  const documentId = (await receipt.locator('p').first().innerText()).split(' · ')[1]!;
+  await page.getByRole('button', { name: 'Cancelar ' + documentId, exact: true }).click();
+  await page
+    .getByLabel('Motivo', { exact: true })
+    .fill('Cancelacion sintetica ' + testInfo.project.name);
+  await page.getByRole('button', { name: 'Confirmar cancelación', exact: true }).click();
+  await expect(page.getByText('Operación revertida.', { exact: false })).toBeVisible();
+  const history = page.getByRole('region', { name: 'Historial comercial' });
+  await expect(
+    history
+      .getByRole('row')
+      .filter({ hasText: documentId })
+      .getByRole('cell', { name: 'cancelled', exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await page
+    .getByRole('combobox', { name: 'Tipo de operación', exact: true })
+    .selectOption('purchase');
+  await page
+    .getByRole('combobox', { name: 'Empresa', exact: true })
+    .selectOption({ label: 'Zapateria sintetica E2E' });
+  await page
+    .getByRole('combobox', { name: 'Sucursal', exact: true })
+    .selectOption({ label: 'Sucursal de prueba' });
+  await expect(
+    history
+      .getByRole('row')
+      .filter({ hasText: documentId })
+      .getByRole('cell', { name: 'cancelled', exact: true }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+});
+test('seller checks out a server-priced cart and views its receipt', async ({ page }) => {
+  await login(page, 'seller');
+  await page.goto('/pos');
+  await page
+    .getByRole('combobox', { name: 'Sucursal', exact: true })
+    .selectOption({ label: 'Sucursal de prueba' });
+  await page.getByRole('button', { name: 'Agregar E2E-SHOE', exact: true }).click();
+  await page.getByLabel('Descuento total', { exact: true }).fill('10');
+  await page.getByRole('combobox', { name: 'Método de pago', exact: true }).selectOption('card');
+  await page.getByRole('button', { name: 'Cobrar venta', exact: true }).click();
+  await expect(
+    page.getByText('Venta registrada con inventario y finanzas.', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('heading', { name: 'Comprobante administrativo', exact: true })
+      .locator('..')
+      .getByText('Total: $ 90.00', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Cancelar [a-f0-9]{24}$/ })).toHaveCount(0);
+});

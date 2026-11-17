@@ -28,3 +28,6 @@ Casos positivos y negativos por rol y empresa, concurrencia, rollback, duplicado
 ## Implementación de catálogo (Fase 2)
 Product.kind distingue legacy y style de forma inmutable. ProductVariant y SkuReservation son aditivos. Se conserva la unicidad histórica de SKU vendibles por empresa entre ambas colecciones. Los índices se esperan antes de aceptar tráfico en el arranque de API.
 GET /catalog/models, GET /catalog/variants y sus POST/PATCH están disponibles. Los contratos de lectura viven en packages/types. El catálogo persiste metadatos; VariantStock y el ledger de movimientos pertenecen a la fase siguiente.
+
+## Inventario y comercio (Fase 3A)
+Las colecciones VariantStock, InventoryMovement, StockTransfer y OperationReceipt son aditivas. Los servicios stockService/tradeService confirman saldos, documentos, finanzas, ledger y auditoría en la misma transacción. Las claves de idempotencia incluyen actor; no se expiran para evitar duplicar reintentos antiguos. Los registros heredados sin clave siguen admitidos para compatibilidad. Los conteos físicos nuevos exigen expectedQuantity. Devoluciones parciales distribuyen el neto con aritmética BigInt en centavos, sin modificar precios históricos.

@@ -10,10 +10,29 @@ const groups: Group[] = [
     label: 'OPERACIÓN',
     items: [
       {
+        to: '/pos',
+        label: 'Punto de venta y compras',
+        icon: '$',
+        permissions: ['sales.create', 'sales.read', 'purchases.create', 'purchases.read'],
+      },
+      {
         to: '/commercial',
         label: 'Ventas, compras y finanzas',
         icon: '↔',
-        permissions: ['sales.read', 'purchases.read', 'finance.read'],
+        permissions: [
+          'sales.read',
+          'sales.create',
+          'purchases.read',
+          'purchases.create',
+          'finance.read',
+          'finance.create',
+        ],
+      },
+      {
+        to: '/stock',
+        label: 'Inventario por sucursal',
+        icon: '#',
+        permissions: ['inventory.read', 'inventory.update', 'inventory.transfer'],
       },
       {
         to: '/catalog',

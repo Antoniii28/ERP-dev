@@ -1,3 +1,4 @@
+import { stockRouter } from './stock.js';
 import { catalogRouter } from './catalog.js';
 import { Router } from 'express';
 
@@ -30,6 +31,7 @@ apiRouter.get(
     'products.update',
     'inventory.read',
     'inventory.update',
+    'inventory.transfer',
     'sales.read',
     'sales.create',
     'purchases.read',
@@ -50,3 +52,5 @@ apiRouter.use('/', commercialRouter);
 apiRouter.use('/', insightsRouter);
 
 apiRouter.use('/catalog', catalogRouter);
+
+apiRouter.use('/stock', stockRouter);

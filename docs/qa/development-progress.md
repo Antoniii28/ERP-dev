@@ -82,3 +82,23 @@ Alcance pendiente:
 El catálogo no crea existencias por sí solo. Inventario por variante, transferencias, carrito multirrenglón, recepción y devoluciones se implementarán en Fase 3.
 Fotografías se registran por URL; no hay servicio de subida de archivos ni asignación de códigos GS1.
 No se han modificado datos reales ni generado/subido nuevos APK.
+
+## Fase 3A — inventario y comercio transaccional
+Implementado:
+- VariantStock separado del inventario heredado; ledger de movimientos con responsable, motivo, antes/delta/después y referencia.
+- GET /stock/balances y /stock/movements; POST /stock/adjustments y /stock/transfers con RBAC independiente inventory.transfer.
+- Ajustes absolutos nuevos requieren saldo esperado; reintentos tienen clave empresa/actor/operación y payload inmutable. El endpoint heredado conserva su contrato y añade ledger.
+- Ventas/compras con hasta 100 líneas de productos heredados o variantes; snapshots de SKU/talla/color, descuentos de venta y método de pago.
+- POST /sales/:id/cancel, /sales/:id/returns y /purchases/:id/cancel: compensaciones atómicas de stock/finanzas/auditoría. No se borran documentos ni se procesan cargos/reembolsos bancarios.
+- Prorrateo exacto en centavos para devoluciones parciales; no se devuelve más que lo vendido. Cancelar compra recibida exige stock disponible.
+- Pantallas Web /stock y /pos con búsqueda, permisos, carrito, comprobantes administrativos, historial y acciones de reversión. Se conserva /commercial por compatibilidad.
+- Resumen ejecutivo descuenta devoluciones del total de ventas; las canceladas se excluyen del total comercial y las compensaciones permanecen en el flujo financiero.
+
+Validación ejecutada:
+- PASS 79/79 pruebas Vitest (7 archivos); 18 casos nuevos en stock.test.ts, incluidas concurrencia, rollback, tenant scope, RBAC, idempotencia y comercio mixto.
+- PASS 16/16 E2E escritorio/móvil Web; prueba de recarga para ajustes/cancelaciones y comprobante del carrito.
+- PASS typecheck raíz/API/Web/móvil/E2E, lint y build Web.
+- Se detectó y corrigió desbordamiento móvil que bloqueaba el botón de cobro; el primer intento E2E tuvo 2 fallos móviles y la regresión posterior completa aprobó.
+- No se accedió a MongoDB real ni se tocaron los APK.
+
+Pendiente dentro de Fase 3: órdenes con recepción parcial. Fase 4 ampliará dashboard/reportes de variantes y sucursales. La exportación Android más reciente sigue siendo la de Fase 1; no se presenta como prueba de estas pantallas Web.

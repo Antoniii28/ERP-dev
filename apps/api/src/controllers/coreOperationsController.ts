@@ -1,3 +1,4 @@
+import { resolveItem, setStock, newReference } from '../services/stockService.js';
 import { reserveSku } from '../services/catalogService.js';
 import type { NextFunction, Response } from 'express';
 import mongoose, { isValidObjectId } from 'mongoose';
@@ -211,11 +212,25 @@ export const setInventory = wrap(async (req, res) => {
     const previous = await InventoryModel.findOne({ branchId, productId, companyId })
       .session(session)
       .lean();
-    const updated = await InventoryModel.findOneAndUpdate(
-      { branchId, productId, companyId },
-      { $set: { companyId, branchId, productId, quantity } },
-      { returnDocument: 'after', upsert: true, runValidators: true, session },
-    ).lean();
+    const stockItem = await resolveItem(companyId, { productId }, session);
+    await setStock(
+      {
+        companyId,
+        branchId,
+        item: stockItem,
+        actorId: req.auth!.userId,
+        type: 'adjustment',
+        reason,
+        referenceType: 'LegacyStockAdjustment',
+        referenceId: newReference(),
+      },
+      quantity,
+      undefined,
+      session,
+    );
+    const updated = await InventoryModel.findOne({ companyId, branchId, productId })
+      .session(session)
+      .lean();
     await writeAudit(
       {
         actorId: req.auth!.userId,
