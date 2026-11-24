@@ -306,6 +306,13 @@ export const CoreOperationsPage = ({
         ))}
     </div>
   );
+  if (view !== 'all' && !can(view + '.read') && !can(view + '.create'))
+    return (
+      <section>
+        <h1>{view === 'customers' ? 'Clientes' : 'Proveedores'}</h1>
+        <p>No tienes permisos para este módulo.</p>
+      </section>
+    );
   return (
     <section aria-busy={saving} className={view !== 'all' ? 'contact-workspace' : undefined}>
       <fieldset disabled={saving} className="operation-fieldset">

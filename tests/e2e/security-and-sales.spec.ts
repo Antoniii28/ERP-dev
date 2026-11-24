@@ -29,6 +29,12 @@ test('seller completes a persisted sale without organization permissions', async
   await page.goto('/organizations');
   await expect(page.getByRole('heading', { name: 'Empresas y sucursales' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Crear empresa', exact: true })).toHaveCount(0);
+  for (const route of ['/purchases', '/finance', '/suppliers']) {
+    await page.goto(route);
+    await expect(
+      page.getByText('No tienes permisos para este módulo.', { exact: true }),
+    ).toBeVisible();
+  }
 });
 test('platform provisions a user with an explicit company and role', async ({ page }, testInfo) => {
   await login(page, 'admin');
@@ -367,6 +373,18 @@ test('focused workspaces separate contacts and finance without removing compatib
   await expect(page.getByRole('heading', { name: 'Nueva venta', exact: true })).toHaveCount(0);
   await page.goto('/operations');
   await expect(page.getByRole('heading', { name: 'Nuevo cliente', exact: true })).toBeVisible();
+  await page.goto('/pos');
+  const menu = page.getByRole('button', { name: 'Abrir navegación', exact: true });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole('link', { name: 'Compras', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Tipo de operación', exact: true })).toHaveValue(
+    'purchase',
+  );
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole('link', { name: 'Punto de venta', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Tipo de operación', exact: true })).toHaveValue(
+    'sale',
+  );
 });
 test('previews and downloads the selected inventory PDF with the applied scope', async ({
   page,

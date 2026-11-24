@@ -154,6 +154,13 @@ export const CommercialPage = ({ financeOnly = false }: { financeOnly?: boolean 
   ));
   const match = (x: { companyId: Company | string }, id: string) =>
     (typeof x.companyId === 'string' ? x.companyId : x.companyId._id) === id;
+  if (financeOnly && !can('finance.read') && !can('finance.create'))
+    return (
+      <section>
+        <h1>Finanzas</h1>
+        <p>No tienes permisos para este módulo.</p>
+      </section>
+    );
   return (
     <section className={financeOnly ? 'finance-workspace' : undefined}>
       <div className="page-heading">

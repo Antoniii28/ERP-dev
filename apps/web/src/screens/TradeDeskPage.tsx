@@ -52,7 +52,10 @@ export const TradeDeskPage = ({ initialKind }: { initialKind?: 'sale' | 'purchas
     purchaseCreate = can('purchases.create'),
     saleRead = can('sales.read'),
     purchaseRead = can('purchases.read');
-  const enabled = saleCreate || purchaseCreate || saleRead || purchaseRead;
+  const enabled =
+    initialKind === 'purchase'
+      ? purchaseCreate || purchaseRead
+      : saleCreate || purchaseCreate || saleRead || purchaseRead;
   const [kind, setKind] = useState<'sale' | 'purchase'>(
     initialKind ?? (saleCreate || saleRead ? 'sale' : 'purchase'),
   );
@@ -269,7 +272,7 @@ export const TradeDeskPage = ({ initialKind }: { initialKind?: 'sale' | 'purchas
   if (!enabled)
     return (
       <section>
-        <h1>Punto de venta y compras</h1>
+        <h1>{initialKind === 'purchase' ? 'Compras' : 'Punto de venta y compras'}</h1>
         <p>No tienes permisos para este módulo.</p>
       </section>
     );

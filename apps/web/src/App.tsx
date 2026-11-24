@@ -32,15 +32,24 @@ const App = () => (
         <Route path="/roles" element={<RolesPage />} />
         <Route path="/organizations" element={<OrganizationsPage />} />
         <Route path="/purchase-orders" element={<PurchaseOrdersPage />} />
-        <Route path="/pos" element={<TradeDeskPage />} />
+        <Route path="/pos" element={<TradeDeskPage key="pos" />} />
         <Route path="/stock" element={<StockPage />} />
         <Route path="/catalog" element={<CatalogPage />} />
-        <Route path="/customers" element={<CoreOperationsPage view="customers" />} />
-        <Route path="/suppliers" element={<CoreOperationsPage view="suppliers" />} />
-        <Route path="/finance" element={<CommercialPage financeOnly />} />
-        <Route path="/purchases" element={<TradeDeskPage initialKind="purchase" />} />
-        <Route path="/operations" element={<CoreOperationsPage />} />
-        <Route path="/commercial" element={<CommercialPage />} />
+        <Route
+          path="/customers"
+          element={<CoreOperationsPage key="customers" view="customers" />}
+        />
+        <Route
+          path="/suppliers"
+          element={<CoreOperationsPage key="suppliers" view="suppliers" />}
+        />
+        <Route path="/finance" element={<CommercialPage key="finance" financeOnly />} />
+        <Route
+          path="/purchases"
+          element={<TradeDeskPage key="purchases" initialKind="purchase" />}
+        />
+        <Route path="/operations" element={<CoreOperationsPage key="legacy-operations" />} />
+        <Route path="/commercial" element={<CommercialPage key="legacy-commercial" />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/crm" element={<CrmPage />} />
         <Route path="/insights" element={<InsightsPage />} />
