@@ -20,14 +20,16 @@ type Entry = {
 };
 type Doc = { _id: string; total: number; createdAt: string };
 
-export const CommercialPage = () => {
+export const CommercialPage = ({ financeOnly = false }: { financeOnly?: boolean }) => {
   const { user, api } = useAuth();
   const can = useCallback(
     (permission: string) =>
-      user?.roles.some(
-        (role) => role.permissions.includes('*') || role.permissions.includes(permission),
-      ) ?? false,
-    [user],
+      ((!financeOnly || permission.startsWith('finance.')) &&
+        user?.roles.some(
+          (role) => role.permissions.includes('*') || role.permissions.includes(permission),
+        )) ??
+      false,
+    [user, financeOnly],
   );
   const [companies, setCompanies] = useState<Company[]>([]),
     [branches, setBranches] = useState<Branch[]>([]),
@@ -153,11 +155,11 @@ export const CommercialPage = () => {
   const match = (x: { companyId: Company | string }, id: string) =>
     (typeof x.companyId === 'string' ? x.companyId : x.companyId._id) === id;
   return (
-    <section>
+    <section className={financeOnly ? 'finance-workspace' : undefined}>
       <div className="page-heading">
         <div>
           <span className="eyebrow">Movimientos</span>
-          <h1>Ventas, compras y finanzas</h1>
+          <h1>{financeOnly ? 'Finanzas' : 'Ventas, compras y finanzas'}</h1>
           <p>
             Movimientos comerciales conectados automáticamente con inventario y flujo financiero.
           </p>

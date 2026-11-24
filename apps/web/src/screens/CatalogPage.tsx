@@ -228,9 +228,7 @@ export const CatalogPage = () => {
         <div>
           <span className="eyebrow">Zapatería</span>
           <h1>Catálogo de calzado</h1>
-          <p>
-            Administra modelos y SKU por talla y color, con precios y fotografías por empresa.
-          </p>
+          <p>Administra modelos y SKU por talla y color, con precios y fotografías por empresa.</p>
         </div>
       </div>
       {error && (
@@ -408,7 +406,12 @@ export const CatalogPage = () => {
         <div className="info-card catalog-table">
           <h2>Variantes</h2>
           <p className="catalog-scroll-hint">Desliza la tabla para ver precios y acciones.</p>
-          <div className="table-scroll" role="region" aria-label="Tabla de variantes desplazable" tabIndex={0}>
+          <div
+            className="table-scroll"
+            role="region"
+            aria-label="Tabla de variantes desplazable"
+            tabIndex={0}
+          >
             <table>
               <thead>
                 <tr>
@@ -474,239 +477,247 @@ export const CatalogPage = () => {
           </div>
         </div>
       )}
-      <div className="operations-grid">
-        {(editingStyle ? update : create) && (
-          <form
-            className="info-card admin-form"
-            aria-label="Modelo de calzado"
-            onSubmit={(event) => void saveStyle(event)}
-          >
-            <h2>{editingStyle ? 'Editar modelo' : 'Nuevo modelo'}</h2>
-            <label>
-              Código de modelo
-              <input
-                required
-                maxLength={50}
-                value={styleForm.sku}
-                onChange={(e) => setStyleForm({ ...styleForm, sku: e.target.value })}
-              />
-            </label>
-            <label>
-              Nombre comercial
-              <input
-                required
-                minLength={2}
-                maxLength={160}
-                value={styleForm.name}
-                onChange={(e) => setStyleForm({ ...styleForm, name: e.target.value })}
-              />
-            </label>
-            <label>
-              Marca
-              <input
-                required
-                maxLength={80}
-                value={styleForm.brand}
-                onChange={(e) => setStyleForm({ ...styleForm, brand: e.target.value })}
-              />
-            </label>
-            <label>
-              Modelo
-              <input
-                required
-                maxLength={100}
-                value={styleForm.model}
-                onChange={(e) => setStyleForm({ ...styleForm, model: e.target.value })}
-              />
-            </label>
-            <label>
-              Categoría
-              <input
-                required
-                maxLength={80}
-                value={styleForm.category}
-                onChange={(e) => setStyleForm({ ...styleForm, category: e.target.value })}
-              />
-            </label>
-            <label>
-              Descripción
-              <textarea
-                maxLength={500}
-                value={styleForm.description}
-                onChange={(e) => setStyleForm({ ...styleForm, description: e.target.value })}
-              />
-            </label>
-            <label>
-              Fotografías (una URL por línea)
-              <textarea
-                value={styleForm.photos}
-                onChange={(e) => setStyleForm({ ...styleForm, photos: e.target.value })}
-              />
-            </label>
-            {editingStyle && (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={styleForm.isActive}
-                  onChange={(e) => setStyleForm({ ...styleForm, isActive: e.target.checked })}
-                />
-                Modelo activo
-              </label>
-            )}
-            <button className="primary-button" disabled={saving || !companyId}>
-              Guardar modelo
-            </button>
-            {editingStyle && (
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingStyle(null);
-                  setStyleForm(blankStyle);
-                }}
-              >
-                Cancelar edición de modelo
-              </button>
-            )}
-          </form>
-        )}
-        {(editingVariant ? update : create) && (
-          <form
-            className="info-card admin-form"
-            aria-label="Variante de calzado"
-            onSubmit={(event) => void saveVariant(event)}
-          >
-            <h2>{editingVariant ? 'Editar variante' : 'Nueva variante'}</h2>
-            <p>
-              {selected
-                ? 'Modelo: ' + selected.name
-                : 'Selecciona Ver variantes en un modelo para registrar sus SKU.'}
-            </p>
-            <label>
-              SKU de variante
-              <input
-                required
-                maxLength={50}
-                value={variantForm.sku}
-                onChange={(e) => setVariantForm({ ...variantForm, sku: e.target.value })}
-              />
-            </label>
-            <label>
-              Código de barras
-              <input
-                maxLength={64}
-                value={variantForm.barcode}
-                onChange={(e) => setVariantForm({ ...variantForm, barcode: e.target.value })}
-              />
-            </label>
-            <div className="form-row">
-              <label>
-                Sistema de talla
-                <select
-                  value={variantForm.sizeSystem}
-                  onChange={(e) => setVariantForm({ ...variantForm, sizeSystem: e.target.value })}
-                >
-                  {['MX', 'EU', 'US', 'UK', 'CM'].map((system) => (
-                    <option key={system}>{system}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Talla
-                <input
-                  required
-                  placeholder="24.5"
-                  value={variantForm.size}
-                  onChange={(e) => setVariantForm({ ...variantForm, size: e.target.value })}
-                />
-              </label>
-              <label>
-                Color
-                <input
-                  required
-                  maxLength={60}
-                  value={variantForm.color}
-                  onChange={(e) => setVariantForm({ ...variantForm, color: e.target.value })}
-                />
-              </label>
-            </div>
-            <div className="form-row">
-              <label>
-                Precio MXN
-                <input
-                  type="number"
-                  required
-                  min="0"
-                  max="1000000000"
-                  step="0.01"
-                  value={variantForm.price}
-                  onChange={(e) =>
-                    setVariantForm({ ...variantForm, price: Number(e.target.value) })
-                  }
-                />
-              </label>
-              <label>
-                Costo MXN
-                <input
-                  type="number"
-                  required
-                  min="0"
-                  max="1000000000"
-                  step="0.01"
-                  value={variantForm.cost}
-                  onChange={(e) => setVariantForm({ ...variantForm, cost: Number(e.target.value) })}
-                />
-              </label>
-              <label>
-                Stock mínimo
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={variantForm.minStock}
-                  onChange={(e) =>
-                    setVariantForm({ ...variantForm, minStock: Number(e.target.value) })
-                  }
-                />
-              </label>
-            </div>
-            <label>
-              Foto de la variante
-              <input
-                type="url"
-                value={variantForm.imageUrl}
-                onChange={(e) => setVariantForm({ ...variantForm, imageUrl: e.target.value })}
-              />
-            </label>
-            {editingVariant && (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={variantForm.isActive}
-                  onChange={(e) => setVariantForm({ ...variantForm, isActive: e.target.checked })}
-                />
-                Variante activa
-              </label>
-            )}
-            <button
-              className="primary-button"
-              disabled={saving || !selected || (!editingVariant && !selected.isActive)}
+      <details
+        className="editor-disclosure"
+        open={editingStyle || editingVariant ? true : undefined}
+      >
+        <summary>Agregar o editar modelos y variantes</summary>
+        <div className="operations-grid">
+          {(editingStyle ? update : create) && (
+            <form
+              className="info-card admin-form"
+              aria-label="Modelo de calzado"
+              onSubmit={(event) => void saveStyle(event)}
             >
-              Guardar variante
-            </button>
-            {editingVariant && (
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingVariant(null);
-                  setVariantForm(blankVariant);
-                }}
-              >
-                Cancelar edición de variante
+              <h2>{editingStyle ? 'Editar modelo' : 'Nuevo modelo'}</h2>
+              <label>
+                Código de modelo
+                <input
+                  required
+                  maxLength={50}
+                  value={styleForm.sku}
+                  onChange={(e) => setStyleForm({ ...styleForm, sku: e.target.value })}
+                />
+              </label>
+              <label>
+                Nombre comercial
+                <input
+                  required
+                  minLength={2}
+                  maxLength={160}
+                  value={styleForm.name}
+                  onChange={(e) => setStyleForm({ ...styleForm, name: e.target.value })}
+                />
+              </label>
+              <label>
+                Marca
+                <input
+                  required
+                  maxLength={80}
+                  value={styleForm.brand}
+                  onChange={(e) => setStyleForm({ ...styleForm, brand: e.target.value })}
+                />
+              </label>
+              <label>
+                Modelo
+                <input
+                  required
+                  maxLength={100}
+                  value={styleForm.model}
+                  onChange={(e) => setStyleForm({ ...styleForm, model: e.target.value })}
+                />
+              </label>
+              <label>
+                Categoría
+                <input
+                  required
+                  maxLength={80}
+                  value={styleForm.category}
+                  onChange={(e) => setStyleForm({ ...styleForm, category: e.target.value })}
+                />
+              </label>
+              <label>
+                Descripción
+                <textarea
+                  maxLength={500}
+                  value={styleForm.description}
+                  onChange={(e) => setStyleForm({ ...styleForm, description: e.target.value })}
+                />
+              </label>
+              <label>
+                Fotografías (una URL por línea)
+                <textarea
+                  value={styleForm.photos}
+                  onChange={(e) => setStyleForm({ ...styleForm, photos: e.target.value })}
+                />
+              </label>
+              {editingStyle && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={styleForm.isActive}
+                    onChange={(e) => setStyleForm({ ...styleForm, isActive: e.target.checked })}
+                  />
+                  Modelo activo
+                </label>
+              )}
+              <button className="primary-button" disabled={saving || !companyId}>
+                Guardar modelo
               </button>
-            )}
-          </form>
-        )}
-      </div>
+              {editingStyle && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingStyle(null);
+                    setStyleForm(blankStyle);
+                  }}
+                >
+                  Cancelar edición de modelo
+                </button>
+              )}
+            </form>
+          )}
+          {(editingVariant ? update : create) && (
+            <form
+              className="info-card admin-form"
+              aria-label="Variante de calzado"
+              onSubmit={(event) => void saveVariant(event)}
+            >
+              <h2>{editingVariant ? 'Editar variante' : 'Nueva variante'}</h2>
+              <p>
+                {selected
+                  ? 'Modelo: ' + selected.name
+                  : 'Selecciona Ver variantes en un modelo para registrar sus SKU.'}
+              </p>
+              <label>
+                SKU de variante
+                <input
+                  required
+                  maxLength={50}
+                  value={variantForm.sku}
+                  onChange={(e) => setVariantForm({ ...variantForm, sku: e.target.value })}
+                />
+              </label>
+              <label>
+                Código de barras
+                <input
+                  maxLength={64}
+                  value={variantForm.barcode}
+                  onChange={(e) => setVariantForm({ ...variantForm, barcode: e.target.value })}
+                />
+              </label>
+              <div className="form-row">
+                <label>
+                  Sistema de talla
+                  <select
+                    value={variantForm.sizeSystem}
+                    onChange={(e) => setVariantForm({ ...variantForm, sizeSystem: e.target.value })}
+                  >
+                    {['MX', 'EU', 'US', 'UK', 'CM'].map((system) => (
+                      <option key={system}>{system}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Talla
+                  <input
+                    required
+                    placeholder="24.5"
+                    value={variantForm.size}
+                    onChange={(e) => setVariantForm({ ...variantForm, size: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Color
+                  <input
+                    required
+                    maxLength={60}
+                    value={variantForm.color}
+                    onChange={(e) => setVariantForm({ ...variantForm, color: e.target.value })}
+                  />
+                </label>
+              </div>
+              <div className="form-row">
+                <label>
+                  Precio MXN
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    max="1000000000"
+                    step="0.01"
+                    value={variantForm.price}
+                    onChange={(e) =>
+                      setVariantForm({ ...variantForm, price: Number(e.target.value) })
+                    }
+                  />
+                </label>
+                <label>
+                  Costo MXN
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    max="1000000000"
+                    step="0.01"
+                    value={variantForm.cost}
+                    onChange={(e) =>
+                      setVariantForm({ ...variantForm, cost: Number(e.target.value) })
+                    }
+                  />
+                </label>
+                <label>
+                  Stock mínimo
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={variantForm.minStock}
+                    onChange={(e) =>
+                      setVariantForm({ ...variantForm, minStock: Number(e.target.value) })
+                    }
+                  />
+                </label>
+              </div>
+              <label>
+                Foto de la variante
+                <input
+                  type="url"
+                  value={variantForm.imageUrl}
+                  onChange={(e) => setVariantForm({ ...variantForm, imageUrl: e.target.value })}
+                />
+              </label>
+              {editingVariant && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={variantForm.isActive}
+                    onChange={(e) => setVariantForm({ ...variantForm, isActive: e.target.checked })}
+                  />
+                  Variante activa
+                </label>
+              )}
+              <button
+                className="primary-button"
+                disabled={saving || !selected || (!editingVariant && !selected.isActive)}
+              >
+                Guardar variante
+              </button>
+              {editingVariant && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingVariant(null);
+                    setVariantForm(blankVariant);
+                  }}
+                >
+                  Cancelar edición de variante
+                </button>
+              )}
+            </form>
+          )}
+        </div>
+      </details>
     </section>
   );
 };

@@ -35,6 +35,10 @@ const App = () => (
         <Route path="/pos" element={<TradeDeskPage />} />
         <Route path="/stock" element={<StockPage />} />
         <Route path="/catalog" element={<CatalogPage />} />
+        <Route path="/customers" element={<CoreOperationsPage view="customers" />} />
+        <Route path="/suppliers" element={<CoreOperationsPage view="suppliers" />} />
+        <Route path="/finance" element={<CommercialPage financeOnly />} />
+        <Route path="/purchases" element={<TradeDeskPage initialKind="purchase" />} />
         <Route path="/operations" element={<CoreOperationsPage />} />
         <Route path="/commercial" element={<CommercialPage />} />
         <Route path="/reports" element={<ReportsPage />} />

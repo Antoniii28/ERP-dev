@@ -1,3 +1,4 @@
+import { StatusBadge } from '../components/WorkspaceFeedback';
 import { Link } from 'react-router-dom';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
@@ -43,7 +44,7 @@ type Lookups = {
 };
 const amount = (n: number) => '$ ' + n.toFixed(2);
 const identity = (item: Item) => (item.variantId ? 'v:' + item.variantId : 'p:' + item.productId);
-export const TradeDeskPage = () => {
+export const TradeDeskPage = ({ initialKind }: { initialKind?: 'sale' | 'purchase' }) => {
   const { api, user } = useAuth();
   const permissions = user?.roles.flatMap((r) => r.permissions) ?? [];
   const can = (p: string) => permissions.includes('*') || permissions.includes(p);
@@ -53,7 +54,7 @@ export const TradeDeskPage = () => {
     purchaseRead = can('purchases.read');
   const enabled = saleCreate || purchaseCreate || saleRead || purchaseRead;
   const [kind, setKind] = useState<'sale' | 'purchase'>(
-    saleCreate || saleRead ? 'sale' : 'purchase',
+    initialKind ?? (saleCreate || saleRead ? 'sale' : 'purchase'),
   );
   const [lookups, setLookups] = useState<Lookups>({
     companies: [],
@@ -273,7 +274,7 @@ export const TradeDeskPage = () => {
       </section>
     );
   return (
-    <div className="catalog-page">
+    <div className="catalog-page trade-workspace">
       <header className="page-heading">
         <div>
           <h1>Punto de venta y compras</h1>
@@ -356,7 +357,7 @@ export const TradeDeskPage = () => {
       {loading && <p role="status">Cargando artículos y documentos…</p>}
       {create && branch && (
         <>
-          <section className="panel">
+          <section className="panel trade-products">
             <h2>Elegir artículos</h2>
             <label>
               Buscar SKU, código, talla o color
@@ -412,7 +413,7 @@ export const TradeDeskPage = () => {
               Siguiente
             </button>
           </section>
-          <section className="panel">
+          <section className="panel trade-cart">
             <h2>
               {kind === 'sale'
                 ? 'Carrito de venta'
@@ -633,7 +634,9 @@ export const TradeDeskPage = () => {
                     <td>{new Date(doc.createdAt).toLocaleString('es-MX')}</td>
                     <td>{amount(doc.total)}</td>
                     <td>{amount(doc.refundedTotal ?? 0)}</td>
-                    <td>{doc.status}</td>
+                    <td>
+                      <StatusBadge status={doc.status} />
+                    </td>
                     <td>
                       <button disabled={saving} onClick={() => setReceipt(doc)}>
                         Ver {doc._id}

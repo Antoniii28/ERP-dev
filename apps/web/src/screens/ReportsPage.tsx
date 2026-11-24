@@ -106,6 +106,7 @@ export const ReportsPage = () => {
       setError('La fecha inicial no puede ser posterior a la final');
       return;
     }
+    setPreview(null);
     setFilter(
       new URLSearchParams({
         ...(company ? { companyId: company } : {}),
@@ -115,13 +116,27 @@ export const ReportsPage = () => {
       }).toString(),
     );
   };
-  const exportPdf = async () => {
+  const [reportType, setReportType] = useState('executive');
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+  const exportPdf = async (previewOnly = false) => {
     setError('');
     setExporting(true);
     try {
-      const { blob, filename } = await download('/reports/summary/pdf?' + filter);
-      const url = URL.createObjectURL(blob),
-        link = document.createElement('a');
+      const { blob, filename } = await download(
+        '/reports/summary/pdf?' + filter + '&type=' + reportType,
+      );
+      const url = URL.createObjectURL(blob);
+      if (previewOnly) {
+        setPreview(url);
+        return;
+      }
+      const link = document.createElement('a');
       link.href = url;
       link.download = filename;
       document.body.appendChild(link);
@@ -148,13 +163,18 @@ export const ReportsPage = () => {
           <h1>Reportes ejecutivos</h1>
           <p>Ventas netas, compras recibidas y flujo financiero registrado.</p>
         </div>
-        <button
-          className="primary-button"
-          disabled={loading || exporting || !data}
-          onClick={() => void exportPdf()}
-        >
-          {exporting ? 'Exportando…' : 'Exportar PDF'}
-        </button>
+        <div className="report-actions">
+          <button disabled={loading || exporting || !data} onClick={() => void exportPdf(true)}>
+            Vista previa
+          </button>
+          <button
+            className="primary-button"
+            disabled={loading || exporting || !data}
+            onClick={() => void exportPdf()}
+          >
+            {exporting ? 'Exportando…' : 'Exportar PDF'}
+          </button>
+        </div>
       </header>
       {error && (
         <p role="alert" className="form-error">
@@ -162,6 +182,23 @@ export const ReportsPage = () => {
         </p>
       )}
       <section className="panel">
+        <label>
+          Contenido del PDF
+          <select
+            value={reportType}
+            disabled={exporting}
+            onChange={(e) => {
+              setReportType(e.target.value);
+              setPreview(null);
+            }}
+          >
+            <option value="executive">Resumen ejecutivo</option>
+            <option value="sales">Ventas y variantes</option>
+            <option value="purchases">Compras recibidas</option>
+            <option value="inventory">Inventario y alertas</option>
+            <option value="finance">Movimientos financieros</option>
+          </select>
+        </label>
         <div className="form-grid">
           <label>
             Empresa
@@ -214,6 +251,16 @@ export const ReportsPage = () => {
           Actualizar reporte
         </button>
       </section>
+      {preview && (
+        <section className="report-preview">
+          <div className="section-heading">
+            <h2>Vista previa del PDF</h2>
+            <button onClick={() => setPreview(null)}>Cerrar vista previa</button>
+          </div>
+          <iframe src={preview} title="Vista previa del reporte PDF" />
+          <p>Si el navegador no muestra el documento, usa Exportar PDF.</p>
+        </section>
+      )}
       {loading && <p role="status">Calculando reporte…</p>}
       {data && (
         <>
@@ -234,6 +281,24 @@ export const ReportsPage = () => {
           </div>
           <section className="panel">
             <h2>Desempeño por sucursal</h2>
+            <div className="report-chart" aria-label="Gráfica de venta neta por sucursal">
+              {data.byBranch.map((b) => (
+                <div key={b.branchId}>
+                  <span>{b.name}</span>
+                  <div>
+                    <i
+                      style={{
+                        width:
+                          (b.salesTotal / Math.max(1, ...data.byBranch.map((b) => b.salesTotal))) *
+                            100 +
+                          '%',
+                      }}
+                    />
+                  </div>
+                  <strong>{money(b.salesTotal)}</strong>
+                </div>
+              ))}
+            </div>
             <div
               className="catalog-table-wrap"
               role="region"

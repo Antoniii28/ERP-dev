@@ -74,6 +74,7 @@ test('persists a footwear model and variant, then deactivates the variant', asyn
 }, testInfo) => {
   await login(page, 'admin');
   await page.goto('/catalog');
+  await page.getByText('Agregar o editar modelos y variantes', { exact: true }).click();
   const model = page.getByRole('form', { name: 'Modelo de calzado' });
   const suffix = testInfo.project.name;
   await model.getByLabel('Código de modelo', { exact: true }).fill('STYLE-' + suffix);
@@ -193,7 +194,7 @@ test('checks out a cart and records a persisted purchase cancellation', async ({
     history
       .getByRole('row')
       .filter({ hasText: documentId })
-      .getByRole('cell', { name: 'cancelled', exact: true }),
+      .getByRole('cell', { name: 'Cancelada', exact: true }),
   ).toBeVisible();
   await page.reload();
   await page
@@ -209,7 +210,7 @@ test('checks out a cart and records a persisted purchase cancellation', async ({
     history
       .getByRole('row')
       .filter({ hasText: documentId })
-      .getByRole('cell', { name: 'cancelled', exact: true }),
+      .getByRole('cell', { name: 'Cancelada', exact: true }),
   ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
@@ -284,13 +285,13 @@ test('places an order, receives part of it and closes the undelivered remainder'
     .getByRole('region', { name: 'Órdenes registradas' })
     .getByRole('row')
     .filter({ hasText: id });
-  await expect(row.getByRole('cell', { name: 'partial', exact: true })).toBeVisible();
+  await expect(row.getByRole('cell', { name: 'Parcial', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Cerrar ' + id, exact: true }).click();
   await page
     .getByLabel('Motivo o referencia de entrega', { exact: true })
     .fill('Cerrar pendiente sintetico');
   await page.getByRole('button', { name: 'Confirmar cierre del pendiente', exact: true }).click();
-  await expect(row.getByRole('cell', { name: 'cancelled', exact: true })).toBeVisible();
+  await expect(row.getByRole('cell', { name: 'Cancelada', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -342,4 +343,50 @@ test('creates a customer and persists its deactivation', async ({ page }, testIn
   await expect(list.getByText(name + ' (Inactivo)', { exact: true })).toBeVisible();
   await page.reload();
   await expect(list.getByText(name + ' (Inactivo)', { exact: true })).toBeVisible();
+});
+
+test('focused workspaces separate contacts and finance without removing compatibility routes', async ({
+  page,
+}) => {
+  await login(page, 'admin');
+  await page.goto('/customers');
+  await expect(
+    page.getByRole('heading', { name: 'Clientes', level: 1, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nuevo proveedor', exact: true })).toHaveCount(0);
+  await page.goto('/suppliers');
+  await expect(
+    page.getByRole('heading', { name: 'Proveedores', level: 1, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nuevo cliente', exact: true })).toHaveCount(0);
+  await page.goto('/finance');
+  await expect(
+    page.getByRole('heading', { name: 'Finanzas', level: 1, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Movimiento manual', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nueva venta', exact: true })).toHaveCount(0);
+  await page.goto('/operations');
+  await expect(page.getByRole('heading', { name: 'Nuevo cliente', exact: true })).toBeVisible();
+});
+test('previews and downloads the selected inventory PDF with the applied scope', async ({
+  page,
+}) => {
+  await login(page, 'admin');
+  await page.goto('/reports');
+  await page
+    .getByRole('combobox', { name: 'Empresa', exact: true })
+    .selectOption({ label: 'Zapateria sintetica E2E' });
+  await page.getByRole('button', { name: 'Aplicar filtros', exact: true }).click();
+  await page
+    .getByRole('combobox', { name: 'Contenido del PDF', exact: true })
+    .selectOption('inventory');
+  await page.getByRole('button', { name: 'Vista previa', exact: true }).click();
+  await expect(page.getByTitle('Vista previa del reporte PDF')).toBeVisible();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar PDF', exact: true }).click();
+  const file = await pending;
+  expect(file.suggestedFilename()).toBe('jafora-reporte-inventory.pdf');
+  expect(await file.failure()).toBeNull();
+  await page.getByRole('button', { name: 'Cerrar vista previa', exact: true }).click();
+  await expect(page.getByTitle('Vista previa del reporte PDF')).toHaveCount(0);
 });

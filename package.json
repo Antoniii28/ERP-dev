@@ -28,11 +28,12 @@
     "dev:atlas": "npm run dev",
     "dev:memory": "npm run db:memory",
     "test:serve": "tsx scripts/test-server.ts",
-    "test:e2e": "playwright test",
+    "test:e2e": "tsx scripts/run-e2e.ts",
     "bundle:android": "npm exec --workspace @erp/mobile -- expo export --platform android",
     "mobile:prepare:qa": "tsx scripts/prepare-android-qa.ts",
     "mobile:build:qa": "tsx scripts/prepare-android-qa.ts --build",
-    "dev:demo": "tsx scripts/demo-server.ts"
+    "dev:demo": "tsx scripts/demo-server.ts",
+    "dev:mobile:demo": "tsx scripts/mobile-demo.ts"
   },
   "devDependencies": {
     "@erp/constants": "*",

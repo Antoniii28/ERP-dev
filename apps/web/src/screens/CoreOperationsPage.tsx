@@ -48,15 +48,22 @@ type ProductEdit = {
   minStock: number;
 };
 
-export const CoreOperationsPage = () => {
+export const CoreOperationsPage = ({
+  view = 'all',
+}: {
+  view?: 'all' | 'customers' | 'suppliers';
+}) => {
   const { user, api } = useAuth();
   const can = useCallback(
     (permission: string) =>
-      user?.roles.some(
-        (role) => role.permissions.includes('*') || role.permissions.includes(permission),
-      ) ?? false,
-    [user],
+      ((view === 'all' || permission.startsWith(view + '.')) &&
+        user?.roles.some(
+          (role) => role.permissions.includes('*') || role.permissions.includes(permission),
+        )) ??
+      false,
+    [user, view],
   );
+  const [contactQuery, setContactQuery] = useState('');
   const [companies, setCompanies] = useState<Company[]>([]),
     [branches, setBranches] = useState<Branch[]>([]),
     [customers, setCustomers] = useState<Party[]>([]),
@@ -222,86 +229,115 @@ export const CoreOperationsPage = () => {
   ));
   const partyList = (kind: 'customer' | 'supplier', items: Party[]) => (
     <div className="data-list">
-      {items.map((x) => (
-        <article key={x._id}>
-          {editing?.kind === kind && editing.id === x._id && partyEdit ? (
-            <div className="admin-form">
-              <input
-                aria-label="Editar contacto name"
-                value={partyEdit.name}
-                onChange={(e) => setPartyEdit({ ...partyEdit, name: e.target.value })}
-              />
-              <input
-                type="email"
-                aria-label="Editar contacto email"
-                value={partyEdit.email}
-                onChange={(e) => setPartyEdit({ ...partyEdit, email: e.target.value })}
-              />
-              <input
-                aria-label="Editar contacto phone"
-                value={partyEdit.phone}
-                onChange={(e) => setPartyEdit({ ...partyEdit, phone: e.target.value })}
-              />
-              <input
-                placeholder="RFC / Identificador fiscal"
-                aria-label="Editar contacto taxId"
-                value={partyEdit.taxId}
-                onChange={(e) => setPartyEdit({ ...partyEdit, taxId: e.target.value })}
-              />
-              <input
-                placeholder="Dirección"
-                aria-label="Editar contacto address"
-                value={partyEdit.address}
-                onChange={(e) => setPartyEdit({ ...partyEdit, address: e.target.value })}
-              />
-              <label>
+      {items
+        .filter((x) =>
+          [x.name, x.email, x.phone]
+            .join(' ')
+            .toLocaleLowerCase()
+            .includes(contactQuery.toLocaleLowerCase()),
+        )
+        .map((x) => (
+          <article key={x._id}>
+            {editing?.kind === kind && editing.id === x._id && partyEdit ? (
+              <div className="admin-form">
                 <input
-                  type="checkbox"
-                  checked={partyEdit.isActive}
-                  onChange={(e) => setPartyEdit({ ...partyEdit, isActive: e.target.checked })}
+                  aria-label="Editar contacto name"
+                  value={partyEdit.name}
+                  onChange={(e) => setPartyEdit({ ...partyEdit, name: e.target.value })}
                 />
-                Registro activo
-              </label>
-              <div>
-                <button className="primary-button" type="button" onClick={() => void saveParty()}>
-                  Guardar
-                </button>
-                <button type="button" onClick={cancelEdit}>
-                  Cancelar
-                </button>
+                <input
+                  type="email"
+                  aria-label="Editar contacto email"
+                  value={partyEdit.email}
+                  onChange={(e) => setPartyEdit({ ...partyEdit, email: e.target.value })}
+                />
+                <input
+                  aria-label="Editar contacto phone"
+                  value={partyEdit.phone}
+                  onChange={(e) => setPartyEdit({ ...partyEdit, phone: e.target.value })}
+                />
+                <input
+                  placeholder="RFC / Identificador fiscal"
+                  aria-label="Editar contacto taxId"
+                  value={partyEdit.taxId}
+                  onChange={(e) => setPartyEdit({ ...partyEdit, taxId: e.target.value })}
+                />
+                <input
+                  placeholder="Dirección"
+                  aria-label="Editar contacto address"
+                  value={partyEdit.address}
+                  onChange={(e) => setPartyEdit({ ...partyEdit, address: e.target.value })}
+                />
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={partyEdit.isActive}
+                    onChange={(e) => setPartyEdit({ ...partyEdit, isActive: e.target.checked })}
+                  />
+                  Registro activo
+                </label>
+                <div>
+                  <button className="primary-button" type="button" onClick={() => void saveParty()}>
+                    Guardar
+                  </button>
+                  <button type="button" onClick={cancelEdit}>
+                    Cancelar
+                  </button>
+                </div>
               </div>
-            </div>
-          ) : (
-            <>
-              <div>
-                <strong>
-                  {x.name} {x.isActive === false ? '(Inactivo)' : ''}
-                </strong>
-                <span>
-                  {x.email || 'Sin correo'} · {x.phone || 'Sin teléfono'}
-                </span>
-              </div>
-              {can(`${kind}s.update`) && (
-                <button type="button" onClick={() => startPartyEdit(kind, x)}>
-                  Editar
-                </button>
-              )}
-            </>
-          )}
-        </article>
-      ))}
+            ) : (
+              <>
+                <div>
+                  <strong>
+                    {x.name} {x.isActive === false ? '(Inactivo)' : ''}
+                  </strong>
+                  <span>
+                    {x.email || 'Sin correo'} · {x.phone || 'Sin teléfono'}
+                  </span>
+                </div>
+                {can(`${kind}s.update`) && (
+                  <button type="button" onClick={() => startPartyEdit(kind, x)}>
+                    Editar
+                  </button>
+                )}
+              </>
+            )}
+          </article>
+        ))}
     </div>
   );
   return (
-    <section aria-busy={saving}>
+    <section aria-busy={saving} className={view !== 'all' ? 'contact-workspace' : undefined}>
       <fieldset disabled={saving} className="operation-fieldset">
         <div className="page-heading">
           <div>
             <span className="eyebrow">Operación</span>
-            <h1>Operaciones maestras</h1>
-            <p>Clientes, proveedores, productos e inventario centralizados por empresa.</p>
+            <h1>
+              {view === 'customers'
+                ? 'Clientes'
+                : view === 'suppliers'
+                  ? 'Proveedores'
+                  : 'Operaciones maestras'}
+            </h1>
+            <p>
+              {view === 'customers'
+                ? 'Contactos de tu tienda, listos para la próxima venta.'
+                : view === 'suppliers'
+                  ? 'Administra quién abastece tu catálogo y tus compras.'
+                  : 'Herramientas de compatibilidad para registros anteriores.'}
+            </p>
           </div>
         </div>
+        {view !== 'all' && (
+          <label className="search-contacts">
+            Buscar contacto
+            <input
+              value={contactQuery}
+              placeholder="Nombre, correo o teléfono"
+              onChange={(e) => setContactQuery(e.target.value)}
+            />
+          </label>
+        )}
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -336,22 +372,31 @@ export const CoreOperationsPage = () => {
               >
                 {companyOptions}
               </select>
-              <input
-                placeholder="Nombre"
-                value={customer.name}
-                onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
-                required
-              />
-              <input
-                placeholder="Correo"
-                value={customer.email}
-                onChange={(e) => setCustomer({ ...customer, email: e.target.value })}
-              />
-              <input
-                placeholder="Teléfono"
-                value={customer.phone}
-                onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
-              />
+              <label>
+                Nombre
+                <input
+                  placeholder="Nombre"
+                  value={customer.name}
+                  onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
+                  required
+                />
+              </label>
+              <label>
+                Correo
+                <input
+                  placeholder="Correo"
+                  value={customer.email}
+                  onChange={(e) => setCustomer({ ...customer, email: e.target.value })}
+                />
+              </label>
+              <label>
+                Teléfono
+                <input
+                  placeholder="Teléfono"
+                  value={customer.phone}
+                  onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
+                />
+              </label>
               <button className="primary-button">Crear cliente</button>
             </form>
           )}
@@ -378,22 +423,31 @@ export const CoreOperationsPage = () => {
               >
                 {companyOptions}
               </select>
-              <input
-                placeholder="Nombre"
-                value={supplier.name}
-                onChange={(e) => setSupplier({ ...supplier, name: e.target.value })}
-                required
-              />
-              <input
-                placeholder="Correo"
-                value={supplier.email}
-                onChange={(e) => setSupplier({ ...supplier, email: e.target.value })}
-              />
-              <input
-                placeholder="Teléfono"
-                value={supplier.phone}
-                onChange={(e) => setSupplier({ ...supplier, phone: e.target.value })}
-              />
+              <label>
+                Nombre
+                <input
+                  placeholder="Nombre"
+                  value={supplier.name}
+                  onChange={(e) => setSupplier({ ...supplier, name: e.target.value })}
+                  required
+                />
+              </label>
+              <label>
+                Correo
+                <input
+                  placeholder="Correo"
+                  value={supplier.email}
+                  onChange={(e) => setSupplier({ ...supplier, email: e.target.value })}
+                />
+              </label>
+              <label>
+                Teléfono
+                <input
+                  placeholder="Teléfono"
+                  value={supplier.phone}
+                  onChange={(e) => setSupplier({ ...supplier, phone: e.target.value })}
+                />
+              </label>
               <button className="primary-button">Crear proveedor</button>
             </form>
           )}
@@ -427,12 +481,15 @@ export const CoreOperationsPage = () => {
                 onChange={(e) => setProduct({ ...product, sku: e.target.value })}
                 required
               />
-              <input
-                placeholder="Nombre"
-                value={product.name}
-                onChange={(e) => setProduct({ ...product, name: e.target.value })}
-                required
-              />
+              <label>
+                Nombre
+                <input
+                  placeholder="Nombre"
+                  value={product.name}
+                  onChange={(e) => setProduct({ ...product, name: e.target.value })}
+                  required
+                />
+              </label>
               <input
                 placeholder="Categoría"
                 value={product.category}

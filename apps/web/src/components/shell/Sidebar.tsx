@@ -1,126 +1,97 @@
+import { useEffect, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { BrandLogo } from '../BrandLogo';
-
-type Item = { to: string; label: string; icon: string; permissions?: string[] };
-type Group = { label?: string; items: Item[] };
-const groups: Group[] = [
-  { items: [{ to: '/dashboard', label: 'Inicio', icon: '⌂' }] },
-  {
-    label: 'OPERACIÓN',
-    items: [
-      {
-        to: '/pos',
-        label: 'Punto de venta y compras',
-        icon: '$',
-        permissions: ['sales.create', 'sales.read', 'purchases.create', 'purchases.read'],
-      },
-      {
-        to: '/commercial',
-        label: 'Ventas, compras y finanzas',
-        icon: '↔',
-        permissions: [
-          'sales.read',
-          'sales.create',
-          'purchases.read',
-          'purchases.create',
-          'finance.read',
-          'finance.create',
-        ],
-      },
-      {
-        to: '/purchase-orders',
-        label: 'Órdenes y recepciones',
-        icon: '+',
-        permissions: ['purchases.read', 'purchases.create', 'purchases.receive'],
-      },
-      {
-        to: '/stock',
-        label: 'Inventario por sucursal',
-        icon: '#',
-        permissions: ['inventory.read', 'inventory.update', 'inventory.transfer'],
-      },
-      {
-        to: '/catalog',
-        label: 'Calzado y variantes',
-        icon: '◇',
-        permissions: ['products.read', 'products.create', 'products.update'],
-      },
-      {
-        to: '/operations',
-        label: 'Productos e inventario',
-        icon: '▦',
-        permissions: ['products.read', 'inventory.read', 'customers.read', 'suppliers.read'],
-      },
-    ],
-  },
-  {
-    label: 'ORGANIZACIÓN',
-    items: [
-      {
-        to: '/organizations',
-        label: 'Empresas y sucursales',
-        icon: '▣',
-        permissions: ['companies.read', 'branches.read'],
-      },
-    ],
-  },
-  {
-    label: 'GESTIÓN',
-    items: [
-      { to: '/crm', label: 'CRM', icon: '◇', permissions: ['crm.read'] },
-      { to: '/reports', label: 'Reportes', icon: '▥', permissions: ['reports.read'] },
-      { to: '/insights', label: 'Analítica', icon: '✦', permissions: ['reports.read'] },
-    ],
-  },
-  {
-    label: 'ADMINISTRACIÓN',
-    items: [
-      { to: '/users', label: 'Usuarios', icon: '♙', permissions: ['users.read'] },
-      { to: '/roles', label: 'Roles', icon: '◈', permissions: ['roles.read'] },
-    ],
-  },
-];
+import { navigation, hasAccess } from './navigation';
 export const Sidebar = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
   const { user, logout } = useAuth();
-  const permissions = new Set(user?.roles.flatMap((r) => r.permissions) ?? []);
-  const can = (needed?: string[]) =>
-    !needed || needed.some((p) => permissions.has('*') || permissions.has(p));
+  const [search, setSearch] = useState('');
+  const permissions = user?.roles.flatMap((r) => r.permissions) ?? [];
+  const aside = useRef<HTMLElement>(null);
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width:800px)').matches);
+  useEffect(() => {
+    const m = window.matchMedia('(max-width:800px)');
+    const changed = () => setMobile(m.matches);
+    m.addEventListener('change', changed);
+    return () => m.removeEventListener('change', changed);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    aside.current?.querySelector<HTMLElement>('button')?.focus();
+    return () => previous?.focus();
+  }, [open]);
+  const can = (p: string) => permissions.includes('*') || permissions.includes(p);
   return (
     <>
       <button
-        className={`sidebar-backdrop ${open ? 'is-open' : ''}`}
+        className={'sidebar-backdrop ' + (open ? 'is-open' : '')}
         onClick={onClose}
         aria-label="Cerrar navegación"
-        tabIndex={open ? 0 : -1}
+        tabIndex={-1}
+        aria-hidden={!open}
       />
-      <aside className={`sidebar ${open ? 'is-open' : ''}`} aria-label="Navegación principal">
+      <aside
+        ref={aside}
+        className={'sidebar ' + (open ? 'is-open' : '')}
+        aria-label="Navegación principal"
+        inert={mobile && !open}
+        onKeyDown={(e) => {
+          if (!open) return;
+          if (e.key === 'Escape') {
+            onClose();
+            return;
+          }
+          if (e.key === 'Tab') {
+            const items = aside.current?.querySelectorAll<HTMLElement>('a,button,input');
+            const first = items?.[0],
+              last = items?.[items.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last?.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first?.focus();
+            }
+          }
+        }}
+      >
         <div className="sidebar__brand">
           <BrandLogo />
           <button
             className="icon-button sidebar__close"
-            type="button"
             onClick={onClose}
             aria-label="Cerrar navegación"
           >
             ×
           </button>
         </div>
+        <label className="nav-search">
+          <span className="sr-only">Buscar módulo</span>
+          <input
+            placeholder="Buscar módulo…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
         <nav>
-          {groups.map((group, index) => {
-            const items = group.items.filter((i) => can(i.permissions));
-            if (!items.length) return null;
-            return (
-              <div className="nav-group" key={group.label ?? index}>
-                {group.label && <span className="nav-group__label">{group.label}</span>}
+          {navigation.map((group) => {
+            const items = group.items.filter(
+              (i) =>
+                hasAccess(permissions, i) &&
+                i.label.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+            );
+            return items.length ? (
+              <div className="nav-group" key={group.label}>
+                <span className="nav-group__label">{group.label}</span>
                 {items.map((item) => (
                   <NavLink
                     key={item.to}
-                    aria-label={item.label}
-                    title={item.label}
                     to={item.to}
+                    title={item.label}
+                    aria-label={item.label}
                     onClick={onClose}
-                    className={({ isActive }) => (isActive ? 'nav-item active' : 'nav-item')}
+                    className={({ isActive }) => 'nav-item ' + (isActive ? 'active' : '')}
                   >
                     <span className="nav-item__icon" aria-hidden="true">
                       {item.icon}
@@ -129,14 +100,28 @@ export const Sidebar = ({ open, onClose }: { open: boolean; onClose: () => void 
                   </NavLink>
                 ))}
               </div>
-            );
+            ) : null;
           })}
+          <details className="compat-nav">
+            <summary>Herramientas anteriores</summary>
+            {(can('products.read') ||
+              can('customers.read') ||
+              can('suppliers.read') ||
+              can('inventory.read')) && (
+              <NavLink to="/operations" onClick={onClose}>
+                Productos y contactos anteriores
+              </NavLink>
+            )}
+            {(can('sales.read') || can('purchases.read') || can('finance.read')) && (
+              <NavLink to="/commercial" onClick={onClose}>
+                Registro comercial anterior
+              </NavLink>
+            )}
+          </details>
         </nav>
         <div className="sidebar__footer">
           <span className="sidebar__identity">{user?.email}</span>
-          <button type="button" onClick={() => void logout()}>
-            Cerrar sesión
-          </button>
+          <button onClick={() => void logout()}>Cerrar sesión</button>
         </div>
       </aside>
     </>

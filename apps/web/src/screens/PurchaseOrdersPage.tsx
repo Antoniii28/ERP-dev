@@ -1,3 +1,4 @@
+import { StatusBadge } from '../components/WorkspaceFeedback';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -323,7 +324,9 @@ export const PurchaseOrdersPage = () => {
                   </td>
                   <td>{order.supplierId?.name ?? 'Sin asignar'}</td>
                   <td>$ {order.total.toFixed(2)}</td>
-                  <td>{order.status}</td>
+                  <td>
+                    <StatusBadge status={order.status} />
+                  </td>
                   <td>
                     <button
                       disabled={saving}

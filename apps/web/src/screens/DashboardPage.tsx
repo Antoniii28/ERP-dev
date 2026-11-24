@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-type DashboardSummary = {
+import { LoadingState, EmptyState } from '../components/WorkspaceFeedback';
+type Summary = {
   kpis: {
     sales: number;
     income: number;
@@ -15,98 +17,146 @@ type DashboardSummary = {
     suppliers: number;
     products: number;
   };
-  lowStock: { id: string; name: string; sku: string; minStock: number; quantity: number }[];
+  lowStock: Array<{ id: string; name: string; sku: string; minStock: number; quantity: number }>;
 };
+const money = (n: number) =>
+  new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n);
 export const DashboardPage = () => {
   const { user, api } = useAuth();
-  const perms = new Set(user?.roles.flatMap((r) => r.permissions) ?? []),
-    canReports = perms.has('*') || perms.has('reports.read');
-  const [d, setD] = useState<DashboardSummary | null>(null),
-    [e, setE] = useState('');
+  const permissions = user?.roles.flatMap((r) => r.permissions) ?? [];
+  const can = (p: string) => permissions.includes('*') || permissions.includes(p),
+    canReports = can('reports.read');
+  const [data, setData] = useState<Summary | null>(null),
+    [error, setError] = useState(''),
+    [loading, setLoading] = useState(false);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setData(await api<Summary>('/dashboard/summary'));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo cargar el resumen');
+    } finally {
+      setLoading(false);
+    }
+  }, [api]);
   useEffect(() => {
-    if (!canReports) return;
-    api<DashboardSummary>('/dashboard/summary')
-      .then(setD)
-      .catch((x) => setE(x.message));
-  }, [api, canReports]);
+    if (canReports) void load();
+  }, [load, canReports]);
+  const tasks = [
+    {
+      to: '/pos',
+      label: 'Registrar una venta',
+      detail: 'Talla, color y cobro en un solo lugar',
+      icon: '↗',
+      permission: 'sales.create',
+    },
+    {
+      to: '/stock',
+      label: 'Revisar existencias',
+      detail: 'Consulta y movimientos por sucursal',
+      icon: '#',
+      permission: 'inventory.read',
+    },
+    {
+      to: '/purchases',
+      label: 'Recibir mercancía',
+      detail: 'Compras y entradas de inventario',
+      icon: '↓',
+      permission: 'purchases.create',
+    },
+    {
+      to: '/customers',
+      label: 'Atender a un cliente',
+      detail: 'Datos de contacto y seguimiento',
+      icon: '○',
+      permission: 'customers.read',
+    },
+  ].filter((t) => can(t.permission));
+  const max = Math.max(data?.kpis.income ?? 0, data?.kpis.expense ?? 0, 1);
   return (
-    <section>
-      <div className="page-heading">
+    <section className="store-dashboard">
+      <header className="dashboard-hero">
         <div>
-          <span className="eyebrow">Resumen ejecutivo</span>
+          <span className="eyebrow">EL CONTROL DE TU TIENDA</span>
           <h1>Hola, {user?.firstName || user?.username}</h1>
-          <p>
-            {canReports
-              ? 'Estado actual de la operación de JAFORA ERP.'
-              : 'Tu sesión está activa. Usa los módulos habilitados para tu rol.'}
-          </p>
+          <p>Todo listo para tu próxima venta.</p>
         </div>
-        <span className="status-pill">
-          {e ? 'Error de conexión' : d ? 'Datos actualizados' : 'Sesión activa'}
-        </span>
-      </div>
-      {e && <p className="form-error">{e}</p>}
-      {!canReports && (
-        <div className="info-card">
-          <h2>Acceso limitado</h2>
-          <p>
-            Tu rol no incluye reportes ejecutivos. Los módulos disponibles aparecen en el menú
-            lateral.
-          </p>
+        {can('sales.create') && (
+          <Link className="action-primary" to="/pos">
+            + Nueva venta
+          </Link>
+        )}
+      </header>
+      <nav className="quick-tasks" aria-label="Acciones frecuentes">
+        {tasks.map((t) => (
+          <Link to={t.to} key={t.to}>
+            <span aria-hidden="true">{t.icon}</span>
+            <div>
+              <strong>{t.label}</strong>
+              <small>{t.detail}</small>
+            </div>
+            <b aria-hidden="true">→</b>
+          </Link>
+        ))}
+      </nav>
+      {loading && <LoadingState label="Actualizando el resumen de tu tienda…" />}
+      {error && (
+        <div className="form-error" role="alert">
+          {error} <button onClick={() => void load()}>Reintentar</button>
         </div>
       )}
-      {d && (
+      {!canReports && (
+        <EmptyState title="Tu punto de partida">
+          Usa las acciones disponibles para tu rol. Los reportes requieren autorización.
+        </EmptyState>
+      )}
+      {data && (
         <>
-          <div className="kpi-grid">
-            <article>
-              <span>Ventas</span>
-              <strong>{d.kpis.sales}</strong>
-              <small>$ {d.kpis.income.toFixed(2)} ingresos</small>
-            </article>
-            <article>
-              <span>Compras</span>
-              <strong>{d.kpis.purchases}</strong>
-              <small>$ {d.kpis.expense.toFixed(2)} egresos</small>
-            </article>
-            <article>
-              <span>Balance</span>
-              <strong>$ {d.kpis.balance.toFixed(2)}</strong>
-              <small>Flujo registrado</small>
-            </article>
-            <article>
-              <span>Inventario</span>
-              <strong>{d.kpis.inventoryUnits}</strong>
-              <small>{d.kpis.lowStock} alertas de stock</small>
-            </article>
+          <div className="section-heading">
+            <h2>Tu operación, en cifras</h2>
+            <button className="text-button" disabled={loading} onClick={() => void load()}>
+              Actualizar datos ↻
+            </button>
           </div>
-          <div className="operations-grid">
-            <div className="info-card">
-              <span className="eyebrow">Operación</span>
-              <h2>Indicadores maestros</h2>
-              <div className="metric-list">
-                <p>
-                  <b>{d.kpis.companies}</b> empresas
-                </p>
-                <p>
-                  <b>{d.kpis.branches}</b> sucursales
-                </p>
-                <p>
-                  <b>{d.kpis.customers}</b> clientes
-                </p>
-                <p>
-                  <b>{d.kpis.suppliers}</b> proveedores
-                </p>
-                <p>
-                  <b>{d.kpis.products}</b> productos
-                </p>
+          <div className="kpi-grid">
+            {[
+              [
+                'Ingresos registrados',
+                money(data.kpis.income),
+                data.kpis.sales + ' ventas registradas',
+              ],
+              [
+                'Egresos registrados',
+                money(data.kpis.expense),
+                data.kpis.purchases + ' compras recibidas',
+              ],
+              ['Balance de caja', money(data.kpis.balance), 'Ingresos menos egresos'],
+              [
+                'Pares en inventario',
+                String(data.kpis.inventoryUnits),
+                data.kpis.products + ' artículos activos',
+              ],
+            ].map(([label, value, hint]) => (
+              <article key={label}>
+                <span>{label}</span>
+                <strong>{value}</strong>
+                <small>{hint}</small>
+              </article>
+            ))}
+          </div>
+          <div className="dashboard-columns">
+            <section className="info-card attention-card">
+              <div className="section-heading">
+                <div>
+                  <span className="eyebrow">ATENCIÓN PRIORITARIA</span>
+                  <h2>Stock bajo</h2>
+                </div>
+                <span className="count-badge">{data.kpis.lowStock}</span>
               </div>
-            </div>
-            <div className="info-card">
-              <span className="eyebrow">Atención</span>
-              <h2>Stock bajo</h2>
-              <div className="data-list">
-                {d.lowStock.length ? (
-                  d.lowStock.map((x: DashboardSummary['lowStock'][number]) => (
+              {data.lowStock.length ? (
+                <div className="data-list">
+                  {data.lowStock.map((x) => (
                     <article key={x.id}>
                       <div>
                         <strong>{x.name}</strong>
@@ -114,14 +164,54 @@ export const DashboardPage = () => {
                           {x.sku} · mínimo {x.minStock}
                         </span>
                       </div>
-                      <b>{x.quantity} unidades</b>
+                      <b className="stock-warning">{x.quantity} pares</b>
                     </article>
-                  ))
-                ) : (
-                  <p>Sin alertas de stock.</p>
-                )}
-              </div>
-            </div>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState title="Existencias en orden">
+                  No hay alertas de stock en este momento.
+                </EmptyState>
+              )}
+              {can('inventory.read') && (
+                <Link className="text-link" to="/stock">
+                  Ir al inventario →
+                </Link>
+              )}
+            </section>
+            <section className="info-card cash-card">
+              <span className="eyebrow">FLUJO ACUMULADO</span>
+              <h2>Ingresos y egresos</h2>
+              <p>Todos los movimientos registrados, incluidos ajustes y devoluciones.</p>
+              {[
+                ['Ingresos', data.kpis.income, 'income'],
+                ['Egresos', data.kpis.expense, 'expense'],
+              ].map(([name, value, color]) => (
+                <div className="cash-meter" key={name}>
+                  <div>
+                    <span>{name}</span>
+                    <strong>{money(Number(value))}</strong>
+                  </div>
+                  <div className="meter-track">
+                    <div
+                      className={'meter-fill ' + color}
+                      style={{ width: (Number(value) / max) * 100 + '%' }}
+                    />
+                  </div>
+                </div>
+              ))}
+              {can('finance.read') && (
+                <Link to="/finance" className="text-link">
+                  Consultar movimientos →
+                </Link>
+              )}
+            </section>
+          </div>
+          <div className="store-context">
+            <span>{data.kpis.branches} sucursales</span>
+            <span>{data.kpis.customers} clientes</span>
+            <span>{data.kpis.suppliers} proveedores</span>
+            <span>Datos acumulados · sin filtro de fecha</span>
           </div>
         </>
       )}
