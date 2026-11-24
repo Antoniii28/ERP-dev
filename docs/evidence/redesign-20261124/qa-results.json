@@ -1,0 +1,87 @@
+{
+  "recordedOn": "2026-11-24",
+  "source": "Observed executed commands; manually consolidated evidence, not a coverage report",
+  "baseline": "bdca082",
+  "sourceCommits": [
+    "a2532e0",
+    "46d50ba",
+    "e572ef4",
+    "f6eb9f6",
+    "f14315b"
+  ],
+  "unitIntegration": {
+    "status": "PASS",
+    "command": "npm.cmd test",
+    "files": 12,
+    "tests": 118,
+    "durationSeconds": 103.39
+  },
+  "e2e": {
+    "status": "PASS",
+    "command": "npm.cmd run test:e2e",
+    "desktop": 13,
+    "mobileWeb": 13,
+    "additionalFocusedRuns": {
+      "desktop": 1,
+      "mobileWeb": 1
+    },
+    "privateServerPerProject": true,
+    "productionRateLimitUnchanged": true
+  },
+  "typecheck": "PASS",
+  "lint": "PASS",
+  "webBuild": {
+    "status": "PASS",
+    "modules": 50,
+    "jsKB": 377.51,
+    "gzipKB": 106.87
+  },
+  "androidBundle": {
+    "status": "PASS",
+    "modules": 1298
+  },
+  "nativeBuild": {
+    "status": "PASS",
+    "duration": "22m",
+    "tasks": 463,
+    "executed": 418,
+    "upToDate": 45,
+    "metadata": "android-build.json",
+    "nativeContainerReused": true,
+    "requiresMetro": true
+  },
+  "physicalAndroid": {
+    "status": "BLOCKED",
+    "authorizedDevices": 0
+  },
+  "pdf": {
+    "status": "PASS",
+    "types": 5,
+    "longSalesPages": 3,
+    "allTotalsSourceDocuments": 60,
+    "detailLimit": 50,
+    "operationNet": 1398,
+    "operationAccumulatedSales": 7642
+  },
+  "visual": {
+    "status": "PASS",
+    "desktopScreens": 17,
+    "mobileWidth": 390,
+    "pageErrors": 0,
+    "maskSessionIdentity": true
+  },
+  "dependencyAudit": {
+    "status": "PASS threshold high",
+    "critical": 0,
+    "high": 0,
+    "moderate": 3,
+    "fixApplied": false
+  },
+  "listenerBindings": {
+    "api": "127.0.0.1:4000",
+    "web": "127.0.0.1:5173",
+    "metro": "127.0.0.1:8081"
+  },
+  "ci": "NO VERIFICADO - no push",
+  "productionDeployment": false
+}

@@ -6,7 +6,7 @@
 **Rama de trabajo de referencia:** `feature/preproduction-hardening`  
 **Propósito:** continuidad entre cuentas, conversaciones y asistentes sin perder decisiones, restricciones, avances ni criterios de calidad.  
 **Idioma de trabajo:** español.  
-**Última actualización de este documento:** 2026-11-09.
+**Última actualización de este documento:** 2026-11-24.
 
 ---
 
@@ -520,3 +520,9 @@ Fases 1–4 implementadas y probadas; fase móvil en 6a866bb. Gate local actual:
 ## 17. Demostración local — 2026-11-17
 
 Se añadió dev:demo con MongoDB efímero aislado, zapatería sintética y credenciales aleatorias no rastreadas. Web/API loopback y seed mediante API. Verificación visual/funcional Playwright aprobada, servicios conservados para uso manual. Véase docs/qa/local-demo.md. No confundir la demo temporal con producción ni con validación Android nativa.
+
+## 18. Rediseño y entrega — 2026-11-24
+
+Rama feature/shoe-store-stabilization; baseline bdca082. Se autorizó rediseño Web/Android manteniendo funciones, contratos y PDF. Diagnóstico a2532e0; reportes paginados de cinco tipos 46d50ba; workspaces Web y E2E aislados e572ef4; menú Android f6eb9f6. Gate local:118 pruebas y26 E2E PASS, tipos/lint/Web y bundle1298 módulos PASS. Capturas nuevas con identidad enmascarada; anterior del17/11 marcada HISTÓRICA. No se alteró el rate limit: cada proyecto E2E inicia servidor privado para no agotar20 logins por IP. Android físico BLOCKED por ausencia de dispositivo; compilación ARM64 debug PASS en22min. El contenedor nativo conserva su huella; la interfaz nueva se carga desde Metro y tiene bundle actual verificado. Estado y límites en docs/qa/redesign-delivery.md. WBS de cinco módulos y H-01 a H-05 pertenecen a esta entrega, no a días1-8 del curso. No hay push ni despliegue productivo; APK originales preservados.
+
+Cierre adicional: f14315b protege las rutas enfocadas contra acceso de vendedor sin permiso y reinicia contexto de venta/compra al navegar.26 E2E completos y dos comprobaciones focalizadas PASS; Web/API/Metro activos en loopback. El APK debug conserva su huella del17/11; compilación actual verificada el24/11 y nuevo bundle1298 módulos. No se acredita un APK autónomo ni validación física.

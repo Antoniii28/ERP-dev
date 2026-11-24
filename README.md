@@ -54,3 +54,16 @@ No hay despliegue productivo autorizado. Los APK heredados no forman parte de es
 Ejecuta npm.cmd run dev:demo. Crea un replica set MongoDB nuevo, datos ficticios y cuentas con contraseñas aleatorias. Usa únicamente loopback: API 4000 y Web 5173; si están ocupados busca el siguiente puerto libre sin detener servicios ajenos. La URL elegida y las credenciales de esa ejecución quedan solo en .qa-android/demo/session.json, ignorado por Git. No comparte base de datos con E2E ni producción y no envía correo.
 
 El proceso debe permanecer abierto para conservar esta demostración. Al detenerlo se pierden sus datos; una nueva ejecución crea otra base y otras contraseñas. No inicies otra instancia si ya está disponible.
+
+## Rediseño y entrega Web/Android — noviembre2026
+
+La navegación prioriza tareas de tienda. Clientes, proveedores, compras y finanzas tienen accesos enfocados; Herramientas anteriores conserva /operations y /commercial. El POS muestra artículos y carrito juntos en escritorio; el catálogo mantiene su edición en una sección desplegable.
+
+Reportes conserva descarga PDF y añade vista previa, cinco tipos, identidad empresarial, filtros y paginación. Sus límites de detalle están impresos; el resumen abarca todos los documentos del filtro.
+
+- [Diagnóstico de superficies](docs/qa/redesign-diagnosis.md)
+- [Entrega, SMART, WBS y cinco hitos](docs/qa/redesign-delivery.md)
+- [Capturas antes/después](docs/evidence/redesign-20261124/README.md)
+- [Instalación y aceptación Android](docs/qa/android-redesign-install.md)
+
+Android QA necesita Metro: npm.cmd run dev:mobile:demo enlaza exclusivamente con la demo local. La compilación y aceptación física se informan por separado. El runner npm.cmd run test:e2e ejecuta cada navegador con su propia API/base efímera, conservando el límite real de autenticación.

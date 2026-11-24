@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "variant": "debug",
+  "architecture": "arm64-v8a",
+  "duration": "22m",
+  "tasks": 463,
+  "executed": 418,
+  "upToDate": 45,
+  "path": "C:\\ERP\\.qa-android\\native-4e32d90c8d/android/app/build/outputs/apk/debug/app-debug.apk",
+  "bytes": 91798785,
+  "sha256": "45596b5697a3c13a1d5f2cdb248e2a9517d707d0c42acb3c59ffa31621f4b2c9",
+  "modifiedAt": "2026-11-17T06:50:48.243Z",
+  "verifiedAt": "2026-11-24T08:07:14.456Z",
+  "nativeContainerReused": true,
+  "bundle": "apps/mobile/dist-redesign",
+  "mobileSourceCommit": "f6eb9f6",
+  "physicalStatus": "BLOCKED - no authorized device connected",
+  "bundleArtifact": {
+    "path": "apps/mobile/dist-redesign/_expo/static/js/android/entry-9b56abd956e2fcd3ee6be4fd655a5531.hbc",
+    "bytes": 2876765,
+    "sha256": "e18bb14f8dc93937fc0c2c242b3557536b840eb7151d0f63242757a0a5ce4562"
+  }
+}
