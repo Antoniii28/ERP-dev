@@ -887,3 +887,82 @@ describe('Manual finance retry safety', () => {
     expect(await FinanceEntryModel.countDocuments()).toBe(1);
   });
 });
+
+describe('Paginated PDF report delivery', () => {
+  const parsePdf = (
+    res: import('superagent').Response,
+    cb: (error: Error | null, body: Buffer) => void,
+  ) => {
+    const chunks: Buffer[] = [];
+    res.on('data', (c) => chunks.push(Buffer.from(c)));
+    res.on('end', () => cb(null, Buffer.concat(chunks)));
+    res.on('error', (e) => cb(e, Buffer.alloc(0)));
+  };
+  it('renders all five report types without changing scope or authorizing another tenant', async () => {
+    const a = await fixture('PDF', ['reports.read']),
+      b = await fixture('Foreign', ['reports.read']);
+    for (const type of ['executive', 'sales', 'purchases', 'inventory', 'finance']) {
+      const r = await request(app)
+        .get('/api/v1/reports/summary/pdf?type=' + type)
+        .set(headers(a))
+        .buffer(true)
+        .parse(parsePdf);
+      expect(r.status).toBe(200);
+      expect(r.headers['content-type']).toContain('application/pdf');
+      expect(r.body.toString('latin1')).toContain('Synthetic PDF');
+      expect(r.body.toString('latin1')).not.toContain('Synthetic Foreign');
+    }
+    expect(
+      (await request(app).get('/api/v1/reports/summary/pdf?type=unknown').set(headers(a))).status,
+    ).toBe(400);
+    expect(
+      (
+        await request(app)
+          .get('/api/v1/reports/summary/pdf?companyId=' + b.company._id)
+          .set(headers(a))
+      ).status,
+    ).toBe(403);
+  });
+  it('paginates the 50-document detail with repeated headers while totals cover all filtered documents', async () => {
+    const a = await fixture('Long', ['reports.read']);
+    const { SaleModel } = await import('../../apps/api/src/models/Sale.js');
+    const saved = await SaleModel.insertMany(
+      Array.from({ length: 60 }, () => ({
+        companyId: a.company._id,
+        branchId: a.branch._id,
+        items: [
+          {
+            productId: a.variant.productId,
+            variantId: a.variant._id,
+            sku: 'PDF-SHOE',
+            quantity: 1,
+            unitPrice: 10,
+            subtotal: 10,
+          },
+        ],
+        total: 10,
+      })),
+    );
+    const report = await request(app).get('/api/v1/reports/summary').set(headers(a));
+    expect(report.body.data.summary.salesTotal).toBe(600);
+    expect(report.body.data.sales).toHaveLength(50);
+    const r = await request(app)
+      .get('/api/v1/reports/summary/pdf?type=sales')
+      .set(headers(a))
+      .buffer(true)
+      .parse(parsePdf);
+    expect(r.status).toBe(200);
+    const pdf = r.body.toString('latin1');
+    if (process.env.JAFORA_CAPTURE_PDF === '1') {
+      const fs = await import('node:fs');
+      fs.mkdirSync('.qa-android/redesign', { recursive: true });
+      fs.writeFileSync('.qa-android/redesign/long-sales.pdf', r.body);
+    }
+    const pageCount = Number(pdf.match(/\/Count (\d+)/)?.[1]);
+    expect(pageCount).toBeGreaterThan(1);
+    expect(pdf).toContain('Ventas totales: $ 600.00');
+    expect(pdf).toContain(String(saved[59]!._id));
+    expect(pdf).not.toContain(String(saved[0]!._id));
+    expect(pdf.match(/Documento \/ estado/g)?.length).toBe(pageCount);
+  });
+});

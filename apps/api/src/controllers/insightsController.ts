@@ -1,3 +1,4 @@
+import { buildReportPdf, reportTypes, type ReportType } from '../services/reportPdfService.js';
 import { inventorySummary } from '../services/inventorySummaryService.js';
 import { businessReport } from '../services/reportService.js';
 import { validId } from '../services/stockService.js';
@@ -66,133 +67,19 @@ export const dashboard = wrap(async (req, res) => {
   });
 });
 const reportData = businessReport;
-const pdfEscape = (value: string) =>
-  value.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-const buildReportPdf = (data: Awaited<ReturnType<typeof reportData>>) => {
-  const money = (n: number) => '$ ' + n.toFixed(2),
-    date = (value: unknown) => new Date(value as string | number | Date).toISOString().slice(0, 10),
-    generated = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-  const commands: string[] = [];
-  const text = (value: string, x: number, y: number, size = 10, bold = false) => {
-    commands.push(
-      y >= 762 ? '1 g' : '0 g',
-      'BT',
-      `/${bold ? 'F2' : 'F1'} ${size} Tf`,
-      `1 0 0 1 ${x} ${y} Tm`,
-      `(${pdfEscape(value)}) Tj`,
-      'ET',
-    );
-  };
-  const fill = (x: number, y: number, w: number, h: number, gray: number) =>
-    commands.push(`${gray} g ${x} ${y} ${w} ${h} re f`);
-  const line = (x1: number, y1: number, x2: number, y2: number, gray = 0.82) =>
-    commands.push(`${gray} G 0.7 w ${x1} ${y1} m ${x2} ${y2} l S`);
-  fill(0, 762, 612, 80, 0.12);
-  text('JAFORA ERP', 42, 808, 22, true);
-  text('Reporte Ejecutivo', 42, 785, 11, true);
-  text(`Generado: ${generated}`, 390, 790, 8);
-  text('Resumen financiero', 42, 730, 14, true);
-  const cards: Array<[string, string]> = [
-    ['VENTAS', money(data.summary.salesTotal)],
-    ['COMPRAS', money(data.summary.purchaseTotal)],
-    ['INGRESOS', money(data.summary.income)],
-    ['EGRESOS', money(data.summary.expense)],
-    ['BALANCE', money(data.summary.balance)],
-  ];
-  cards.forEach(([label, value], i) => {
-    const x = 42 + i * 106;
-    fill(x, 664, 96, 50, 0.95);
-    text(label, x + 8, 696, 7, true);
-    text(value, x + 8, 676, 11, true);
-  });
-  line(42, 642, 570, 642);
-  const table = (
-    title: string,
-    items: Array<{ createdAt?: unknown; total: number }>,
-    top: number,
-  ) => {
-    text(title, 42, top, 12, true);
-    text('FECHA', 42, top - 22, 8, true);
-    text('IMPORTE', 430, top - 22, 8, true);
-    line(42, top - 28, 570, top - 28);
-    if (!items.length) {
-      text('Sin movimientos recientes', 42, top - 48, 9);
-      return;
-    }
-    items.slice(0, 7).forEach((item, i) => {
-      const y = top - 48 - i * 22;
-      text(date(item.createdAt), 42, y, 9);
-      text(money(item.total), 430, y, 9);
-      line(42, y - 7, 570, y - 7, 0.9);
-    });
-  };
-  table(
-    'Ventas recientes - neto vigente',
-    data.sales.map((s) => ({
-      ...s,
-      total: s.status === 'cancelled' ? 0 : s.total - (s.refundedTotal ?? 0),
-    })),
-    614,
-  );
-  table(
-    'Compras recientes - vigentes',
-    data.purchases.map((p) => ({ ...p, total: p.status === 'cancelled' ? 0 : p.total })),
-    405,
-  );
-  text(
-    'Fechas UTC: ' + (data.scope.from ?? 'inicio') + ' a ' + (data.scope.to ?? 'hoy'),
-    42,
-    160,
-    8,
-  );
-  text('Empresa: ' + (data.scope.companyId ?? 'todas autorizadas'), 42, 144, 8);
-  text('Sucursal: ' + (data.scope.branchId ?? 'todas autorizadas'), 42, 130, 8);
-  text(
-    'Vista reciente: hasta 7 ventas y 7 compras. Resumen de todos los documentos del filtro.',
-    42,
-    114,
-    7,
-  );
-  line(42, 96, 570, 96);
-  text('JAFORA ERP  |  Documento generado automaticamente', 42, 76, 8);
-  text('Reporte de uso administrativo', 397, 76, 8);
-  const compatibility = [
-    `% Ventas totales: ${money(data.summary.salesTotal)}`,
-    `% Compras totales: ${money(data.summary.purchaseTotal)}`,
-    `% Ingresos: ${money(data.summary.income)}`,
-    `% Egresos: ${money(data.summary.expense)}`,
-    `% Balance: ${money(data.summary.balance)}`,
-  ];
-  const stream = [...compatibility, ...commands].join('\n');
-  const objects = [
-    null,
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>',
-    `<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
-  ];
-  let pdf = '%PDF-1.4\n';
-  const offsets = [0];
-  for (let i = 1; i < objects.length; i++) {
-    offsets[i] = Buffer.byteLength(pdf, 'latin1');
-    pdf += `${i} 0 obj\n${objects[i]}\nendobj\n`;
-  }
-  const xref = Buffer.byteLength(pdf, 'latin1');
-  pdf += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
-  for (let i = 1; i < objects.length; i++)
-    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
-  pdf += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(pdf, 'latin1');
-};
 export const report = wrap(async (req, res) => {
   res.json({ success: true, data: await reportData(req), message: 'Reporte obtenido' });
 });
 export const reportPdf = wrap(async (req, res) => {
-  const pdf = buildReportPdf(await reportData(req));
+  const type = req.query.type ?? 'executive';
+  if (typeof type !== 'string' || !reportTypes.includes(type as ReportType))
+    throw new ValidationError('Tipo de reporte no válido');
+  const pdf = buildReportPdf(await reportData(req), type as ReportType);
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', 'attachment; filename="jafora-reporte-ejecutivo.pdf"');
+  res.setHeader(
+    'Content-Disposition',
+    'attachment; filename="jafora-reporte-' + (type === 'executive' ? 'ejecutivo' : type) + '.pdf"',
+  );
   res.setHeader('Content-Length', String(pdf.length));
   res.status(200).send(pdf);
 });

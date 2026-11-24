@@ -1,3 +1,4 @@
+import { CompanyModel } from '../models/Company.js';
 import { Types } from 'mongoose';
 import type { AuthRequest } from '../middlewares/auth.js';
 import { scopedCompanyId } from '../middlewares/auth.js';
@@ -181,7 +182,18 @@ export const businessReport = async (req: AuthRequest) => {
       balance: rounded(incoming - outgoing),
     };
   });
+  const selectedCompanies = await CompanyModel.find(scope.companyId ? { _id: scope.companyId } : {})
+    .select('name')
+    .lean();
   return {
+    identity: {
+      company: scope.companyId
+        ? (selectedCompanies[0]?.name ?? 'Empresa autorizada')
+        : 'Consolidado de empresas autorizadas',
+      branch: scope.branchId
+        ? (branches.find((b) => String(b._id) === scope.branchId)?.name ?? 'Sucursal autorizada')
+        : 'Todas las sucursales autorizadas',
+    },
     sales,
     purchases,
     finance,
