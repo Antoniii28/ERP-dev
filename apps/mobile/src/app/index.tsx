@@ -1,3 +1,5 @@
+import { ModuleMenu } from '../components/ModuleMenu';
+import { modulesFor } from '../components/moduleNavigation';
 import { CatalogStockModule } from '../components/CatalogStockModule';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -5,7 +7,6 @@ import { ActivityIndicator } from 'react-native';
 import {
   apiGet,
   ApiError,
-  can,
   clearSession,
   login,
   logout,
@@ -80,19 +81,7 @@ export default function LoginScreen() {
 
   const modules = useMemo(() => {
     if (!user) return [];
-    const candidates = [
-      ['Usuarios', 'users.read'],
-      ['Empresas', 'companies.read'],
-      ['Productos', 'products.read'],
-      ['Calzado y variantes', 'products.read'],
-      ['Existencias por sucursal', 'inventory.read'],
-      ['Compras', 'purchases.read'],
-      ['Clientes', 'customers.read'],
-      ['Proveedores', 'suppliers.read'],
-      ['Inventario', 'inventory.read'],
-      ['Ventas', 'sales.read'],
-    ] as const;
-    return candidates.filter(([, permission]) => can(user, permission)).map(([name]) => name);
+    return modulesFor(user).map((m) => m.name);
   }, [user]);
 
   const openModule = async (module: string) => {
@@ -271,26 +260,11 @@ export default function LoginScreen() {
           <Text style={styles.dashboardSubtitle}>{user.email}</Text>
           <View style={styles.card}>
             <Text style={styles.eyebrow}>SESIÓN ACTIVA</Text>
-            <Text style={styles.title}>Tu espacio de trabajo</Text>
-            <Text style={styles.description}>Módulos disponibles según tus permisos actuales.</Text>
-            <View style={styles.moduleGrid}>
-              {modules.map((module) => (
-                <Pressable
-                  key={module}
-                  style={({ pressed }) => [styles.moduleChip, pressed && styles.modulePressed]}
-                  onPress={() => openModule(module)}
-                >
-                  <Text style={styles.moduleText}>
-                    {module === 'Inventario'
-                      ? 'Inventario de productos anteriores'
-                      : module === 'Productos'
-                        ? 'Productos anteriores'
-                        : module}
-                  </Text>
-                  <Text style={styles.moduleArrow}>›</Text>
-                </Pressable>
-              ))}
-            </View>
+            <Text style={styles.title}>¿Qué necesitas consultar?</Text>
+            <Text style={styles.description}>
+              Elige una tarea. Las operaciones de consulta respetan tus permisos.
+            </Text>
+            <ModuleMenu modules={modules} onOpen={(name) => void openModule(name)} />
             {modules.length === 0 ? (
               <Text style={styles.messageText}>
                 Tu cuenta no tiene módulos móviles disponibles todavía.
@@ -436,7 +410,7 @@ export default function LoginScreen() {
           </View>
         </View>
 
-        <Text style={styles.footer}>JAFORA ERP · React Native + Expo</Text>
+        <Text style={styles.footer}>JAFORA ERP · Tu tienda, contigo</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
