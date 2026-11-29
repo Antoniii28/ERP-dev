@@ -131,6 +131,7 @@ export const PosPage = () => {
   const [method, setMethod] = useState('cash');
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState<SaleDoc | null>(null);
+  const [receiptCustomer, setReceiptCustomer] = useState('');
   const [newCustomer, setNewCustomer] = useState(false);
   const [showCart, setShowCart] = useState(false);
   const key = useRef<{ payload: string; key: string } | null>(null);
@@ -264,6 +265,7 @@ export const PosPage = () => {
         method: 'POST',
         body: JSON.stringify({ ...payload, idempotencyKey: operationKey(payload) }),
       });
+      setReceiptCustomer(ws.customers.find((c) => c._id === customer)?.name ?? '');
       setReceipt(doc);
       setCart([]);
       setDiscount('');
@@ -585,7 +587,7 @@ export const PosPage = () => {
         </div>
         {receipt ? (
           <div className="card__body">
-            <Receipt doc={receipt} branch={branchName} customer={ws.customers.find((c) => c._id === customer)?.name} />
+            <Receipt doc={receipt} branch={branchName} customer={receiptCustomer || undefined} />
             <div className="stack-sm" style={{ marginTop: 16 }}>
               <button
                 className="btn btn--primary btn--lg btn--block"
@@ -798,7 +800,11 @@ export const Receipt = ({ doc, branch, customer }: { doc: SaleDoc; branch?: stri
         <span className="muted small">
           Folio <span className="mono">#{folio(doc._id)}</span> · {dateTime(doc.createdAt)}
         </span>
-        {branch && <span className="muted small">{branch}{customer ? ' · ' + customer : ''}</span>}
+        {branch && (
+          <span className="muted small">
+            {branch} · Cliente: {customer ?? 'Público general'}
+          </span>
+        )}
       </div>
       {doc.items.map((line, i) => (
         <div className="receipt__line" key={i}>
