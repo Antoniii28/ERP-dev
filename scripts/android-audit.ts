@@ -50,7 +50,10 @@ const shot = async (name: string, step: string) => {
   writeFileSync(join(OUT, file), png);
   log.push({ file, step, ok: true });
 };
+// ANDROID_STEPS=login,vender,... ejecuta solo esos pasos (p. ej. para retomar un recorrido interrumpido).
+const onlySteps = process.env.ANDROID_STEPS?.split(',');
 const step = async (name: string, fn: () => Promise<void>) => {
+  if (onlySteps && !onlySteps.includes(name)) return;
   try {
     await fn();
   } catch (e) {
@@ -128,6 +131,7 @@ await step('calzado', async () => {
 await step('fotos-android', async () => {
   // Imagen sintética copiada a la galería del EMULADOR (nunca se leen fotos personales).
   const photo = resolve(process.env.JAFORA_ANDROID_PHOTO ?? '.qa-android/demo/photo-assets/m10-oxford-negro.jpg');
+  adb('shell', 'mkdir', '-p', '/sdcard/Pictures');
   adb('push', photo, '/sdcard/Pictures/jafora-demo-bota.jpg');
   adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Pictures/jafora-demo-bota.jpg');
   await sleep(1500);

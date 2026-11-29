@@ -5,9 +5,9 @@ Actualizado: 2026-11-29. Rama `feature/professional-ux-redesign`.
 ## APK vigente
 | Dato | Valor |
 |---|---|
-| Archivo | `C:\ERP\.qa-android\release\JAFORA-ERP-v1.0.0-20261129-1438-release.apk` |
-| Tamaño | 30 315 156 bytes (28,9 MB) |
-| SHA-256 | `67a9ea9b0c44d3a7ef6ca27bcf6c3ea4182a71f73abf50399fe619144d06abf6` |
+| Archivo | `C:\ERP\.qa-android\release\JAFORA-ERP-v1.0.0-20261129-1736-release.apk` |
+| Tamaño | 30 315 336 bytes (28,9 MB) |
+| SHA-256 | `241620c37cc919cddf1264ed506489c64033d42794cc540dc18e7b42a4b5eb76` |
 | Paquete / versión | `com.jafora.mobile` · 1.0.0 (versionCode 1) · minSdk 24 · targetSdk 36 |
 | Arquitectura | `arm64-v8a` (teléfonos actuales). No incluye `x86_64`, así que no se instala en el emulador x86 |
 | Tipo / firma | **Release** firmado con la **clave de depuración** (esquema v2, `CN=Android Debug`). Apto para demostración e instalación directa; **no** es una versión comercial ni apta para Google Play |
@@ -17,7 +17,7 @@ Actualizado: 2026-11-29. Rama `feature/professional-ux-redesign`.
 
 **APK que no debes instalar** (se conservan; no se sobrescribió ninguno):
 - `…-1312-release-INVALIDO-bundle-antiguo.apk`: la caché de Metro embebió JavaScript de otro proyecto nativo. Detalles en `LEEME-APK-INVALIDO.txt`.
-- `…-1413-release.apk`: válido, pero superado (no incluye el aviso «Foto de otro color»).
+- `…-1413-release.apk` y `…-1438-release.apk`: válidos, pero superados (no incluyen el aviso «Foto de otro color» ni los textos corregidos de Android).
 - Tus APK originales `C:\ERP\JAFORA-ERP.apk` y `C:\ERP\JAFORA-ERP-final.apk` están intactos.
 
 ## Configuración del backend
@@ -36,7 +36,7 @@ npx tsx scripts/prepare-android-qa.ts --build --release
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 & $adb devices        # el teléfono debe aparecer como "device"
-& $adb install -r .qa-android\release\JAFORA-ERP-v1.0.0-20261129-1438-release.apk
+& $adb install -r .qa-android\release\JAFORA-ERP-v1.0.0-20261129-1736-release.apk
 ```
 Si tienes una versión anterior firmada con otra clave, Android rechaza la actualización (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Desinstala primero la app desde el teléfono; solo se borra la sesión local.
 
@@ -55,7 +55,9 @@ Las credenciales sintéticas están en `.qa-android\demo\session.json` (local; e
 | Tipos (`tsc`) y lint del código Android | **PASS** |
 | Variante para emulador `JAFORA-ERP-v1.0.0-20261129-1546-emulator-qa.apk` (x86_64, API `10.0.2.2`; SHA-256 `98a7bc1c…1201`, 30 825 784 bytes) | **PASS**: compilación, firma v2 y bundle verificado |
 | Emulador: instalación y apertura sin Metro; pantalla de acceso y validación de campos vacíos | **PASS** (`15-android/01`, `02`) |
-| Emulador: inicio de sesión, Calzado con fotos, carga desde la galería, venta y modo sin conexión | **BLOCKED**: con el emulador (1,5 GB) la memoria libre del equipo bajó a 175–195 MB, la interfaz de Android dejó de responder (`uiautomator dump` falla) y se apagó el emulador para proteger el equipo |
+| Emulador (2.º intento, tras cerrar aplicaciones; emulador de 1,25 GB y demo solo con API): inicio de sesión del Administrador, Inicio con datos reales y filtro «Hoy», Calzado con miniaturas y foto del color en el detalle | **PASS** (`15-android/03`–`08`) |
+| Emulador: carga desde la galería, venta, Ventas, Más, sin conexión, Vendedor | **BLOCKED**: la memoria libre del PC volvió a bajar a unos 170 MB y el emulador quedó `offline`; un tercer intento no pudo ni iniciar sesión |
+| Hallazgo en emulador: «1 órdenes de compra por recibir» y «variantes en o bajo mínimo» en Android | Corregido en el APK de las 17:36 (no se volvió a comprobar en el emulador) |
 | `adb reverse` en el emulador de este equipo | **BLOCKED** (acepta la conexión pero no transmite datos; ver la auditoría anterior) |
 | Teléfono físico | **BLOCKED**: no hay dispositivo conectado |
 

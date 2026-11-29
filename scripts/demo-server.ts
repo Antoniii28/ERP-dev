@@ -323,12 +323,16 @@ async function seed() {
   console.warn(`Demo sembrada: ${styles.length} modelos, ${variants.length} variantes, ${photoSpecs.length} fotografías.`);
 }
 
-const web = await createServer({
+// --api-only: solo la API (p. ej. pruebas Android en un equipo con poca memoria); no inicia la web.
+const apiOnly = process.argv.includes('--api-only');
+const web = apiOnly
+  ? null
+  : await createServer({
   root: resolve('apps/web'),
   configFile: resolve('apps/web/vite.config.ts'),
   server: { port: webPort, host, strictPort: true },
 });
-await web.listen();
+await web?.listen();
 mkdirSync(output, { recursive: true });
 writeFileSync(
   resolve(output, 'session.json'),
@@ -336,7 +340,8 @@ writeFileSync(
     {
       purpose: 'Synthetic loopback demo only — credenciales locales, no versionar ni compartir',
       pid: process.pid,
-      webUrl,
+      webUrl: apiOnly ? null : webUrl,
+      apiOnly,
       apiUrl,
       companyId,
       branchIds: branches.map((b) => String(b._id)),
@@ -353,7 +358,7 @@ let stopping = false;
 const stop = async () => {
   if (stopping) return;
   stopping = true;
-  await web.close();
+  await web?.close();
   server.close();
   serverV6?.close();
   await mongoose.disconnect();

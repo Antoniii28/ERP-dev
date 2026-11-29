@@ -37,6 +37,7 @@
 - Pluralización correcta: par/pares, venta/ventas, ticket/tickets.
 
 **Defectos nuevos encontrados y corregidos.**
+- Android (visto en el emulador): «1 órdenes de compra por recibir» y «variantes en o bajo mínimo». Corregido en el APK de las 17:36.
 - POS y Calzado solo leían 100 variantes: con un catálogo real faltaban modelos y los pares salían en 0.
 - El script de Android podía sobrescribir APK del mismo día.
 - La caché global de Metro embebía JavaScript **de otro proyecto nativo** (APK con bundle antiguo). Ahora hay caché por proyecto y el sourcemap se verifica antes de copiar el APK.
@@ -82,12 +83,12 @@ Las fotos son ilustraciones originales generadas por el proyecto (`scripts/demo-
 | Permisos | El vendedor no ve controles de fotos (0) y recibe 403 al subir o eliminar; consulta solo lectura; empresas aisladas (integración) |
 | APK | **PASS** en compilación, firma v2, ABI, permisos y bundle verificado (§5) |
 | Android: variante para emulador (x86_64) | **PASS**: compilación, firma y bundle verificado; instala y abre sin Metro; la validación de acceso funciona |
-| Android: recorrido con datos en el emulador | **BLOCKED** por memoria (175 MB libres con el emulador; la interfaz dejó de responder). Teléfono físico: BLOCKED (§6) |
+| Android: recorrido con datos en el emulador | **PASS parcial**: inicio de sesión, Inicio con datos reales, filtros y Calzado con fotos (`15-android`). **BLOCKED** por memoria: galería, venta, Ventas, Más, sin conexión y Vendedor. Teléfono físico: BLOCKED (§6) |
 
 ## 5. APK
-- **Archivo:** `C:\ERP\.qa-android\release\JAFORA-ERP-v1.0.0-20261129-1438-release.apk`
-- **Tamaño:** 30 315 156 bytes.
-- **SHA-256:** `67a9ea9b0c44d3a7ef6ca27bcf6c3ea4182a71f73abf50399fe619144d06abf6`
+- **Archivo:** `C:\ERP\.qa-android\release\JAFORA-ERP-v1.0.0-20261129-1736-release.apk`
+- **Tamaño:** 30 315 336 bytes.
+- **SHA-256:** `241620c37cc919cddf1264ed506489c64033d42794cc540dc18e7b42a4b5eb76`
 - **Tipo y firma:** release firmado con la **clave de depuración** (v2, `CN=Android Debug`). Es una versión de demostración, **no comercial**.
 - **Contenido:** `com.jafora.mobile` 1.0.0, arm64-v8a, minSdk 24, targetSdk 36.
 - **Bundle:** Hermes embebido, idéntico al generado, con origen verificado.
@@ -96,7 +97,7 @@ Las fotos son ilustraciones originales generadas por el proyecto (`scripts/demo-
 
 ## 6. Limitaciones y pendientes
 1. **Teléfono físico:** BLOCKED (no hay dispositivo). Falta la lista de aceptación del documento de instalación.
-2. **Emulador:** el APK es solo arm64. La variante x86_64 exige otra compilación nativa (unos 20 min), y con menos de 1,4 GB libres el sistema ya detuvo una compilación. Además, `adb reverse` no transmite datos en este equipo. El recorrido del 29/11 queda como HISTÓRICO (APK sin fotos).
+2. **Emulador:** se compiló la variante x86_64 (`…-1546-emulator-qa.apk`). Con 1,25 GB para el emulador, el recorrido llegó hasta Calzado con fotos; después la memoria del PC (unos 170 MB libres) congeló el emulador. Faltan la galería, la venta, el modo sin conexión y el Vendedor: conviene probarlos en un teléfono o en un equipo con más memoria.
 3. **Firma de producción:** se requiere un *keystore* propio para distribuir fuera de la demostración.
 4. **H-20:** prueba E2E móvil intermitente bajo carga; conviene ejecutar la suite con el equipo descargado.
 5. **Carga múltiple con asociación por SKU (opcional):** no se implementó. Sí existe la carga de varias fotos por modelo; la asociación automática no se hizo para evitar errores.

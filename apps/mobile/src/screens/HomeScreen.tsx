@@ -10,7 +10,7 @@ type Overview = {
   topProducts: Array<{ sku: string; label: string; quantity: number; total: number }>;
   /** Agrupado por modelo (todas sus tallas y colores). */
   topModels?: Array<{ productId: string; name: string; quantity: number; total: number }>;
-  inventory: { inventoryUnits: number; lowStock: number; alerts: Array<{ id: string; name: string; sku: string; quantity: number; minStock: number; branchName: string }> };
+  inventory: { inventoryUnits: number; lowStock: number; outOfStock?: number; alerts: Array<{ id: string; name: string; sku: string; quantity: number; minStock: number; branchName: string }> };
   recentSales: Array<{ _id: string; createdAt: string; total: number; status: string; items: number; branch: string }>;
 };
 /** Fecha LOCAL AAAA-MM-DD (no UTC): después de las 18:00 en México, UTC ya es el día siguiente. */
@@ -78,7 +78,12 @@ export const HomeScreen = ({ go }: { go: (key: 'sell' | 'catalog' | 'sales') => 
                 <Kpi label="Ventas netas" value={money(data.summary.salesTotal)} hint={data.summary.salesCount + (data.summary.salesCount === 1 ? ' ticket' : ' tickets')} />
                 <Kpi label="Ticket promedio" value={money(data.summary.averageTicket)} />
                 <Kpi label="Pares en inventario" value={String(data.inventory.inventoryUnits)} hint="al momento" />
-                <Kpi label="Por reponer" value={String(data.inventory.lowStock)} hint="variantes en o bajo mínimo" tone={data.inventory.lowStock ? c.warning : undefined} />
+                <Kpi
+                  label="Por reponer"
+                  value={String(data.inventory.lowStock)}
+                  hint={data.inventory.outOfStock != null ? data.inventory.outOfStock + ' agotadas · ' + (data.inventory.lowStock - data.inventory.outOfStock) + ' bajas' : 'tallas por sucursal en o bajo mínimo'}
+                  tone={data.inventory.lowStock ? c.warning : undefined}
+                />
               </View>
               {data.trend.length > 1 && (
                 <Card title="Ventas por día">
@@ -94,7 +99,7 @@ export const HomeScreen = ({ go }: { go: (key: 'sell' | 'catalog' | 'sales') => 
                 {data.inventory.alerts.length === 0 && !data.summary.openOrders ? (
                   <Text style={{ color: c.success, fontWeight: '700' }}>✓ Sin alertas de stock ni compras pendientes</Text>
                 ) : null}
-                {data.summary.openOrders > 0 && <ListRow title={data.summary.openOrders + ' órdenes de compra por recibir'} subtitle="Revisa la recepción en la Web" />}
+                {data.summary.openOrders > 0 && <ListRow title={data.summary.openOrders + (data.summary.openOrders === 1 ? ' orden de compra por recibir' : ' órdenes de compra por recibir')} subtitle="Revisa la recepción en la Web" />}
                 {data.inventory.alerts.slice(0, 4).map((a) => (
                   <ListRow
                     key={a.id}

@@ -558,7 +558,7 @@ Rama `feature/professional-ux-redesign` (desde `2e20c86`). Se conservó el dise�
   - 32/32 E2E en una ejecución completa.
   - Verificación de fotos en la demo: 10/10, y persisten tras dos reinicios.
 - **Seguridad del flujo:** el nombre del APK incluye fecha y hora, y el script se niega a sobrescribir. No hay push ni despliegue.
-- **APK vigente:** `.qa-android/release/JAFORA-ERP-v1.0.0-20261129-1438-release.apk` (release con firma de depuración, arm64, SHA-256 `67a9ea9b…abf6`). Un APK previo del mismo día embebía JavaScript de otro proyecto nativo (caché de Metro); se conserva renombrado `-INVALIDO-` y ahora el script lo impide.
+- **APK vigente:** `.qa-android/release/JAFORA-ERP-v1.0.0-20261129-1736-release.apk` (release con firma de depuración, arm64, SHA-256 `241620c3…eb76`). Un APK previo del mismo día embebía JavaScript de otro proyecto nativo (caché de Metro); se conserva renombrado `-INVALIDO-` y ahora el script lo impide.
 - **Pruebas definitivas:** 129/129 unitarias e integración; E2E 31/32 en la ejecución completa final («focused workspaces» en web móvil es intermitente: 3/3 aislada; H-20). Android en dispositivo o emulador: BLOCKED.
 - **Evidencias:** `C:\JAFORA-EVIDENCIAS\entrega-final-2026-11-29` (127 capturas, 5 PDF) y `JAFORA-ERP-Evidencias-Finales.zip`.
 - **Resultados finales de APK y evidencias:** `docs/qa/final-delivery-2026-11-29.md`.
