@@ -18,7 +18,12 @@ const clean = (s: unknown) =>
     .trim();
 const escape = (s: unknown) =>
   clean(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+/** Formato heredado solo para metadatos de compatibilidad del PDF. */
 const money = (n: number) => '$ ' + n.toFixed(2);
+/** Formato visible: peso mexicano con separador de miles ($1,234.50). */
+const mx = (n: number) =>
+  (n < 0 ? '-' : '') + '$' + Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const folioOf = (id: unknown) => '#' + String(id).slice(-6).toUpperCase();
 const date = (v: unknown) => new Date(v as string).toISOString().slice(0, 10);
 const status = (v: string) =>
   (
@@ -102,14 +107,16 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
     text(s, 40, y, 13, true);
     y -= 24;
   };
-  type Column = { label: string; width: number };
+  type Column = { label: string; width: number; align?: 'right' };
+  // Ancho aproximado de Helvetica para alinear importes a la derecha.
+  const widthOf = (s: string, size: number) => clean(s).length * size * 0.53;
   const table = (title: string, columns: Column[], rows: unknown[][]) => {
     const header = () => {
       heading(title);
       rect(40, y - 7, 532, 22, '0.90 0.95 0.96');
       let x = 46;
       for (const c of columns) {
-        text(c.label, x, y, 8, true);
+        text(c.label, c.align === 'right' ? x + c.width - 14 - widthOf(c.label, 8) : x, y, 8, true);
         x += c.width;
       }
       y -= 25;
@@ -120,7 +127,9 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
       return;
     }
     for (const [index, row] of rows.entries()) {
-      const cells = row.map((v, i) => wrap(v, Math.max(6, Math.floor(columns[i]!.width / 4.8))));
+      const cells = row.map((v, i) =>
+        (Array.isArray(v) ? v : [v]).flatMap((part) => wrap(part, Math.max(6, Math.floor(columns[i]!.width / 4.8)))),
+      );
       const height = Math.max(...cells.map((c) => c.length)) * 12 + 12;
       if (y - height < 64) {
         newPage();
@@ -129,7 +138,10 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
       if (index % 2 === 0) rect(40, y - height + 5, 532, height, '0.97 0.98 0.99');
       let x = 46;
       cells.forEach((lines, i) => {
-        lines.forEach((part, j) => text(part, x, y - 7 - j * 12, 8));
+        const right = columns[i]!.align === 'right';
+        lines.forEach((part, j) =>
+          text(part, right ? x + columns[i]!.width - 14 - widthOf(part, 8) : x, y - 7 - j * 12, j ? 7 : 8, false, j ? '0.40 0.45 0.53' : '0.08 0.18 0.24'),
+        );
         x += columns[i]!.width;
       });
       y -= height;
@@ -143,13 +155,13 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
     ['Compras', data.summary.purchaseTotal],
     ['Ingresos', data.summary.income],
     ['Egresos', data.summary.expense],
-    ['Balance', data.summary.balance],
+    ['Flujo neto', data.summary.balance],
   ] as const;
   cards.forEach(([label, value], i) => {
     const x = 40 + i * 108;
     rect(x, y - 37, 100, 54, '0.92 0.96 0.97');
     text(label, x + 8, y, 8);
-    text(money(value), x + 8, y - 22, 10, true);
+    text(mx(value), x + 8, y - 22, 10, true);
   });
   y -= 64;
   paragraph(data.basis);
@@ -159,7 +171,7 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
     for (const b of data.byBranch) {
       need(37);
       text(clean(b.name).slice(0, 49), 40, y, 8);
-      text(money(b.salesTotal), 465, y, 8, true);
+      text(mx(b.salesTotal), 572 - widthOf(mx(b.salesTotal), 8), y, 8, true);
       y -= 13;
       rect(40, y, (Math.max(0, b.salesTotal) / max) * 400, 7, '0.08 0.48 0.51');
       y -= 22;
@@ -171,15 +183,15 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
       'Desempeño por sucursal',
       [
         { label: 'Sucursal', width: 160 },
-        { label: 'Venta neta', width: 100 },
-        { label: 'Compras', width: 100 },
-        { label: 'Balance caja', width: 172 },
+        { label: 'Venta neta', width: 120, align: 'right' },
+        { label: 'Compras', width: 120, align: 'right' },
+        { label: 'Flujo de caja', width: 132, align: 'right' },
       ],
       data.byBranch.map((b) => [
         b.name,
-        money(b.salesTotal),
-        money(b.purchaseTotal),
-        money(b.balance),
+        mx(b.salesTotal),
+        mx(b.purchaseTotal),
+        mx(b.balance),
       ]),
     );
   if (type === 'executive' || type === 'sales')
@@ -187,15 +199,15 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
       'Ventas recientes - neto vigente',
       [
         { label: 'Fecha UTC', width: 77 },
-        { label: 'Documento / estado', width: 220 },
-        { label: 'Original', width: 100 },
-        { label: 'Neto vigente', width: 135 },
+        { label: 'Documento / estado', width: 235 },
+        { label: 'Original', width: 110, align: 'right' },
+        { label: 'Neto vigente', width: 110, align: 'right' },
       ],
       data.sales.map((s) => [
         date(s.createdAt),
-        String(s._id) + ' / ' + status(s.status),
-        money(s.total),
-        money(s.status === 'cancelled' ? 0 : s.total - (s.refundedTotal ?? 0)),
+        [folioOf(s._id) + ' · ' + status(s.status), String(s._id)],
+        mx(s.total),
+        mx(s.status === 'cancelled' ? 0 : s.total - (s.refundedTotal ?? 0)),
       ]),
     );
   if (type === 'executive' || type === 'purchases')
@@ -203,15 +215,15 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
       'Compras recientes - vigentes',
       [
         { label: 'Fecha UTC', width: 77 },
-        { label: 'Documento / estado', width: 220 },
-        { label: 'Original', width: 100 },
-        { label: 'Vigente', width: 135 },
+        { label: 'Documento / estado', width: 235 },
+        { label: 'Original', width: 110, align: 'right' },
+        { label: 'Vigente', width: 110, align: 'right' },
       ],
       data.purchases.map((p) => [
         date(p.createdAt),
-        String(p._id) + ' / ' + status(p.status),
-        money(p.total),
-        money(p.status === 'cancelled' ? 0 : p.total),
+        [folioOf(p._id) + ' · ' + (p.status === 'completed' ? 'Recibida' : status(p.status)), String(p._id)],
+        mx(p.total),
+        mx(p.status === 'cancelled' ? 0 : p.total),
       ]),
     );
   if (type === 'sales')
@@ -219,10 +231,10 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
       'Productos y variantes vendidos',
       [
         { label: 'SKU / artículo', width: 330 },
-        { label: 'Pares netos', width: 80 },
-        { label: 'Venta neta', width: 122 },
+        { label: 'Pares netos', width: 80, align: 'right' },
+        { label: 'Venta neta', width: 122, align: 'right' },
       ],
-      data.topProducts.map((p) => [p.sku + ' / ' + p.label, p.quantity, money(p.total)]),
+      data.topProducts.map((p) => [[p.label, p.sku], p.quantity, mx(p.total)]),
     );
   if (type === 'inventory') {
     heading('Inventario actual');
@@ -239,8 +251,8 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
       [
         { label: 'SKU', width: 130 },
         { label: 'Artículo / sucursal', width: 290 },
-        { label: 'Saldo', width: 55 },
-        { label: 'Mínimo', width: 57 },
+        { label: 'Saldo', width: 55, align: 'right' },
+        { label: 'Mínimo', width: 57, align: 'right' },
       ],
       data.inventory.alerts.map((a) => [a.sku, a.name, a.quantity, a.minStock]),
     );
@@ -254,13 +266,13 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
         { label: 'Fecha UTC', width: 75 },
         { label: 'Tipo / categoría', width: 200 },
         { label: 'Referencia', width: 145 },
-        { label: 'Importe', width: 112 },
+        { label: 'Importe', width: 112, align: 'right' },
       ],
       data.finance.map((f) => [
         date(f.createdAt),
         status(f.type) + ' / ' + f.category,
         String(f._id),
-        money(f.amount),
+        (f.type === 'expense' ? '-' : '+') + mx(f.amount),
       ]),
     );
   paragraph(

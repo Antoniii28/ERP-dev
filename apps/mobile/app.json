@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "mobile",
+    "name": "JAFORA ERP",
     "slug": "mobile",
     "scheme": "jafora",
     "version": "1.0.0",
@@ -13,7 +13,7 @@
     "android": {
       "package": "com.jafora.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0F1D33",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

@@ -32,6 +32,7 @@
     "bundle:android": "npm exec --workspace @erp/mobile -- expo export --platform android",
     "mobile:prepare:qa": "tsx scripts/prepare-android-qa.ts",
     "mobile:build:qa": "tsx scripts/prepare-android-qa.ts --build",
+    "mobile:build:release": "tsx scripts/prepare-android-qa.ts --build --release",
     "dev:demo": "tsx scripts/demo-server.ts",
     "dev:mobile:demo": "tsx scripts/mobile-demo.ts"
   },

@@ -109,6 +109,28 @@ console.warn(
     expoPackage.version +
     '). Android original conservado.',
 );
+// Release autónomo: el bundle JS queda embebido y la app no depende de Metro.
+// HTTP sin cifrar solo se permite hacia loopback (uso por USB con `adb reverse`), nunca hacia Internet.
+const release = process.argv.includes('--release');
+if (release) {
+  const resXml = join(target, 'android/app/src/main/res/xml');
+  mkdirSync(resXml, { recursive: true });
+  writeFileSync(
+    join(resXml, 'jafora_network_security.xml'),
+    '<?xml version="1.0" encoding="utf-8"?>\n<network-security-config>\n  <base-config cleartextTrafficPermitted="false" />\n  <domain-config cleartextTrafficPermitted="true">\n    <domain includeSubdomains="false">127.0.0.1</domain>\n    <domain includeSubdomains="false">localhost</domain>\n  </domain-config>\n</network-security-config>\n',
+  );
+  const manifestFile = join(target, 'android/app/src/main/AndroidManifest.xml');
+  const manifest = readFileSync(manifestFile, 'utf8');
+  if (!manifest.includes('jafora_network_security'))
+    writeFileSync(
+      manifestFile,
+      manifest.replace('<application ', '<application android:networkSecurityConfig="@xml/jafora_network_security" '),
+    );
+  process.env.EXPO_PUBLIC_API_URL ??= 'http://127.0.0.1:4000/api/v1';
+  if (!/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/)/.test(process.env.EXPO_PUBLIC_API_URL))
+    throw new Error('EXPO_PUBLIC_API_URL debe usar HTTPS o loopback (127.0.0.1) para el release');
+  console.warn('Release: API embebida ' + process.env.EXPO_PUBLIC_API_URL);
+}
 if (process.argv.includes('--build')) {
   const architectures = process.env.JAFORA_ANDROID_ARCHS ?? 'arm64-v8a';
   if (
@@ -117,15 +139,11 @@ if (process.argv.includes('--build')) {
       .every((value) => ['arm64-v8a', 'x86_64', 'armeabi-v7a', 'x86'].includes(value))
   )
     throw new Error('Arquitectura Android no válida');
+  const task = release ? ':app:assembleRelease' : ':app:assembleDebug';
   if (process.platform !== 'win32')
     await run(
       './gradlew',
-      [
-        ':app:assembleDebug',
-        '--no-daemon',
-        '--max-workers=2',
-        '-PreactNativeArchitectures=' + architectures,
-      ],
+      [task, '--no-daemon', '--max-workers=2', '-PreactNativeArchitectures=' + architectures],
       join(target, 'android'),
     );
   else
@@ -135,9 +153,21 @@ if (process.argv.includes('--build')) {
         '/d',
         '/s',
         '/c',
-        'gradlew.bat :app:assembleDebug --no-daemon --max-workers=2 -PreactNativeArchitectures=' +
-          architectures,
+        '.\\gradlew.bat ' + task + ' --no-daemon --max-workers=2 -PreactNativeArchitectures=' + architectures,
       ],
       join(target, 'android'),
     );
+  if (release) {
+    const built = join(target, 'android/app/build/outputs/apk/release/app-release.apk');
+    const stamp = new Date().toISOString().slice(0, 10).replaceAll('-', '');
+    const destination = join(root, '.qa-android/release', 'JAFORA-ERP-redesign-' + stamp + '-release.apk');
+    mkdirSync(dirname(destination), { recursive: true });
+    cpSync(built, destination);
+    const digest = createHash('sha256').update(readFileSync(destination)).digest('hex');
+    writeFileSync(
+      join(root, '.qa-android/release/latest.json'),
+      JSON.stringify({ apk: destination, sha256: digest, architectures, apiUrl: process.env.EXPO_PUBLIC_API_URL, builtAt: new Date().toISOString() }, null, 2),
+    );
+    console.warn('APK release: ' + destination + ' sha256=' + digest);
+  }
 }
