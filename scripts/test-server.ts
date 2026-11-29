@@ -13,6 +13,8 @@ process.env.WEB_URL = 'http://127.0.0.1:5178';
 process.env.VITE_API_URL = 'http://127.0.0.1:4610/api/v1';
 delete process.env.RESEND_API_KEY;
 delete process.env.BOOTSTRAP_TOKEN;
+// Fotografías de las pruebas en una carpeta temporal propia (nunca en el almacenamiento real).
+process.env.MEDIA_DIR = (await import('node:fs')).mkdtempSync((await import('node:path')).join((await import('node:os')).tmpdir(), 'jafora-e2e-media-'));
 const db = await MongoMemoryReplSet.create({
   replSet: { count: 1 },
   instanceOpts: [{ launchTimeout: 60000 }],

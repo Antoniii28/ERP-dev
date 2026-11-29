@@ -1,4 +1,31 @@
+import { deflateSync } from 'node:zlib';
 import { test, expect, type Page } from '@playwright/test';
+// PNG sintético válido (RGB) para pruebas de fotografías.
+const crcTable = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const pngChunk = (type: string, data: Buffer) => {
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  let c = 0xffffffff;
+  for (const b of body) c = crcTable[(c ^ b) & 0xff]! ^ (c >>> 8);
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0);
+  body.copy(out, 4);
+  out.writeUInt32BE((c ^ 0xffffffff) >>> 0, 8 + data.length);
+  return out;
+};
+const syntheticPng = (w = 160, h = 120) => {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set([40 + x, 90, 160 - y], y * (w * 3 + 1) + 1 + x * 3);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk('IHDR', ihdr), pngChunk('IDAT', deflateSync(raw)), pngChunk('IEND', Buffer.alloc(0))]);
+};
 async function login(page: Page, username: string) {
   await page.goto('/login');
   await page.getByLabel('Correo electrónico').fill(username + '@e2e.invalid');
@@ -34,8 +61,11 @@ test('seller completes a persisted sale without organization permissions', async
   await page.goto('/sales');
   await expect(page.getByRole('region', { name: 'Historial de ventas' })).toContainText('$100.00');
   await page.goto('/organizations');
-  await expect(page.getByRole('heading', { name: 'Empresas y sucursales' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Crear empresa', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /^Empresas? y sucursales$/ })).toBeVisible();
+  // Solo consulta: sin acciones de alta ni edición.
+  for (const action of ['Nueva empresa', 'Nueva sucursal'])
+    await expect(page.getByRole('button', { name: action, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Editar (empresa|sucursal) / })).toHaveCount(0);
   for (const route of ['/purchases', '/finance', '/suppliers', '/users', '/roles']) {
     await page.goto(route);
     await expect(
@@ -53,7 +83,8 @@ test('seller completes a persisted sale without organization permissions', async
 test('platform provisions a user with an explicit company and role', async ({ page }, testInfo) => {
   await login(page, 'admin');
   await page.goto('/users');
-  const form = page.getByRole('heading', { name: 'Nuevo usuario', exact: true }).locator('..');
+  await page.getByRole('button', { name: 'Nuevo usuario', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Usuario' });
   await form
     .getByRole('combobox', { name: 'Empresa', exact: true })
     .selectOption({ label: 'Zapateria sintetica E2E' });
@@ -63,12 +94,13 @@ test('platform provisions a user with an explicit company and role', async ({ pa
     .fill('new-' + testInfo.project.name + '@e2e.invalid');
   await form.getByLabel('Contraseña', { exact: true }).fill('SyntheticE2E123');
   await form.getByLabel('Vendedor E2E', { exact: true }).check();
-  await form.getByRole('button', { name: 'Guardar usuario' }).click();
-  await expect(page.getByText('Usuario creado en su empresa.')).toBeVisible();
+  await form.getByRole('button', { name: 'Crear usuario' }).click();
+  await expect(page.getByText('Usuario creado', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(
-    page.getByText('new-' + testInfo.project.name + '@e2e.invalid', { exact: true }),
-  ).toBeVisible();
+  const row = page.getByRole('row').filter({ hasText: '@new-' + testInfo.project.name });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText('Vendedor E2E');
+  await expect(row).toContainText('Activo');
 });
 
 test('coordinates refresh across browser tabs and revokes access after logout', async ({
@@ -407,4 +439,42 @@ test('dashboard filters by period and shows actionable attention items', async (
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/stock|dashboard/);
   expect(await noHorizontalOverflow(page)).toBe(true);
+});
+
+test('registers a model with photos from local files, persists them and deletes one safely', async ({ page }, testInfo) => {
+  await login(page, 'admin');
+  await page.goto('/catalog');
+  await page.getByRole('button', { name: 'Nuevo modelo', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Modelo de calzado' });
+  const name = 'Modelo con foto ' + testInfo.project.name;
+  await form.getByLabel('Código de modelo', { exact: true }).fill('FOTO-' + testInfo.project.name);
+  await form.getByLabel('Nombre comercial', { exact: true }).fill(name);
+  await form.getByLabel('Marca', { exact: true }).fill('Marca E2E');
+  await form.getByLabel('Modelo', { exact: true }).fill('Foto');
+  await form.getByLabel('Categoría', { exact: true }).fill('Tenis casuales');
+  // Selector estándar del navegador: un archivo real y uno falso con extensión de imagen.
+  await form.getByLabel('Elegir fotografías del calzado').setInputFiles([
+    { name: 'tenis-frente.png', mimeType: 'image/png', buffer: syntheticPng() },
+    { name: 'no-es-foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('esto no es una imagen'.padEnd(200, '.')) },
+  ]);
+  await expect(form.getByRole('img', { name: 'Vista previa: tenis-frente.png' })).toBeVisible();
+  await expect(form.getByText('«no-es-foto.jpg» no es una imagen válida o está dañada.')).toBeVisible();
+  await form.getByRole('button', { name: 'Guardar modelo', exact: true }).click();
+  await expect(page.getByText('Modelo guardado.', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape'); // cierra la propuesta de curva de tallas
+  const photos = page.getByRole('group', { name: 'Fotografías del modelo' });
+  await expect(photos.getByRole('img', { name: 'Fotografía 1' })).toBeVisible();
+  await expect(photos.getByText('Principal', { exact: true })).toBeVisible();
+  // Persistencia: tras recargar, la fotografía se sirve desde el backend.
+  await page.reload();
+  await page.getByPlaceholder('Buscar modelo, marca, SKU o código…').fill(name);
+  await page.getByRole('row').filter({ hasText: name }).click();
+  const img = page.getByRole('group', { name: 'Fotografías del modelo' }).getByRole('img', { name: 'Fotografía 1' });
+  await expect(img).toBeVisible();
+  expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+  // Eliminar solo la fotografía, con confirmación; el modelo permanece.
+  await page.getByRole('button', { name: 'Eliminar fotografía 1' }).click();
+  await page.getByRole('dialog', { name: '¿Eliminar fotografía?' }).getByRole('button', { name: 'Eliminar fotografía' }).click();
+  await expect(page.getByText('Este modelo aún no tiene fotografías.')).toBeVisible();
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 });
