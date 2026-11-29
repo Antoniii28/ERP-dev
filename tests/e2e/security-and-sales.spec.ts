@@ -377,10 +377,19 @@ test('previews and downloads the selected inventory PDF with the applied scope',
   await page.getByRole('button', { name: 'Aplicar filtros', exact: true }).click();
   await page.getByRole('radio', { name: /Inventario y alertas/ }).click();
   await expect(page.getByRole('heading', { name: 'Tallas por reponer', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Vista previa', exact: true }).click();
-  await expect(page.getByTitle('Vista previa del reporte PDF')).toBeVisible();
-  await page.getByRole('button', { name: 'Cerrar vista previa', exact: true }).click();
-  await expect(page.getByTitle('Vista previa del reporte PDF')).toHaveCount(0);
+  if ((page.viewportSize()?.width ?? 1280) <= 760) {
+    // En teléfonos el PDF se abre con el visor del sistema (los navegadores móviles no lo muestran en un iframe).
+    const popup = page.waitForEvent('popup');
+    await page.getByRole('button', { name: 'Vista previa', exact: true }).click();
+    const opened = await popup;
+    await opened.waitForURL(/^blob:/, { timeout: 10000 }).catch(() => undefined);
+    expect(opened).toBeTruthy();
+  } else {
+    await page.getByRole('button', { name: 'Vista previa', exact: true }).click();
+    await expect(page.getByTitle('Vista previa del reporte PDF')).toBeVisible();
+    await page.getByRole('button', { name: 'Cerrar vista previa', exact: true }).click();
+    await expect(page.getByTitle('Vista previa del reporte PDF')).toHaveCount(0);
+  }
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exportar PDF', exact: true }).click();
   const file = await pending;

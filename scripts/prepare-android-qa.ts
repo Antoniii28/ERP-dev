@@ -112,6 +112,9 @@ console.warn(
 // Release autónomo: el bundle JS queda embebido y la app no depende de Metro.
 // HTTP sin cifrar solo se permite hacia loopback (uso por USB con `adb reverse`), nunca hacia Internet.
 const release = process.argv.includes('--release');
+// Variante SOLO para el emulador de Android: 10.0.2.2 es el alias del PC y no existe fuera del emulador.
+const emulatorQa = process.env.JAFORA_ANDROID_TARGET === 'emulator';
+const apkLabel = emulatorQa ? 'emulator-qa' : 'release';
 if (release) {
   // Expo Router no descubre rutas a través de la junction de src al empaquetar el release:
   // se reemplaza el enlace (rmdir elimina solo el enlace, nunca el origen) por una copia real.
@@ -126,7 +129,9 @@ if (release) {
   mkdirSync(resXml, { recursive: true });
   writeFileSync(
     join(resXml, 'jafora_network_security.xml'),
-    '<?xml version="1.0" encoding="utf-8"?>\n<network-security-config>\n  <base-config cleartextTrafficPermitted="false" />\n  <domain-config cleartextTrafficPermitted="true">\n    <domain includeSubdomains="false">127.0.0.1</domain>\n    <domain includeSubdomains="false">localhost</domain>\n  </domain-config>\n</network-security-config>\n',
+    '<?xml version="1.0" encoding="utf-8"?>\n<network-security-config>\n  <base-config cleartextTrafficPermitted="false" />\n  <domain-config cleartextTrafficPermitted="true">\n    <domain includeSubdomains="false">127.0.0.1</domain>\n    <domain includeSubdomains="false">localhost</domain>\n' +
+      (emulatorQa ? '    <domain includeSubdomains="false">10.0.2.2</domain>\n' : '') +
+      '  </domain-config>\n</network-security-config>\n',
   );
   const manifestFile = join(target, 'android/app/src/main/AndroidManifest.xml');
   const manifest = readFileSync(manifestFile, 'utf8');
@@ -136,7 +141,11 @@ if (release) {
       manifest.replace('<application ', '<application android:networkSecurityConfig="@xml/jafora_network_security" '),
     );
   process.env.EXPO_PUBLIC_API_URL ??= 'http://127.0.0.1:4000/api/v1';
-  if (!/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/)/.test(process.env.EXPO_PUBLIC_API_URL))
+  if (emulatorQa) process.env.EXPO_PUBLIC_API_URL = 'http://10.0.2.2:4000/api/v1';
+  // El bundle embebido debe regenerarse siempre (Gradle no detecta cambios de variables ni de la copia de src).
+  for (const stale of ['android/app/build/generated/assets/react/release/index.android.bundle', 'android/app/build/intermediates/assets/release/mergeReleaseAssets/index.android.bundle'])
+    rmSync(join(target, stale), { force: true });
+  if (!/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost|10\.0\.2\.2)(:\d+)?\/)/.test(process.env.EXPO_PUBLIC_API_URL))
     throw new Error('EXPO_PUBLIC_API_URL debe usar HTTPS o loopback (127.0.0.1) para el release');
   console.warn('Release: API embebida ' + process.env.EXPO_PUBLIC_API_URL);
 }
@@ -169,12 +178,12 @@ if (process.argv.includes('--build')) {
   if (release) {
     const built = join(target, 'android/app/build/outputs/apk/release/app-release.apk');
     const stamp = new Date().toISOString().slice(0, 10).replaceAll('-', '');
-    const destination = join(root, '.qa-android/release', 'JAFORA-ERP-redesign-' + stamp + '-release.apk');
+    const destination = join(root, '.qa-android/release', 'JAFORA-ERP-redesign-' + stamp + '-' + apkLabel + '.apk');
     mkdirSync(dirname(destination), { recursive: true });
     cpSync(built, destination);
     const digest = createHash('sha256').update(readFileSync(destination)).digest('hex');
     writeFileSync(
-      join(root, '.qa-android/release/latest.json'),
+      join(root, '.qa-android/release', emulatorQa ? 'latest-emulator-qa.json' : 'latest.json'),
       JSON.stringify({ apk: destination, sha256: digest, architectures, apiUrl: process.env.EXPO_PUBLIC_API_URL, builtAt: new Date().toISOString() }, null, 2),
     );
     console.warn('APK release: ' + destination + ' sha256=' + digest);
