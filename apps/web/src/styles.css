@@ -2361,3 +2361,7 @@ button.list__item {
   .card__head { min-width: 0; }
   .card__head > .toolbar { min-width: 0; max-width: 100%; }
 }
+
+@media (max-width: 1100px) {
+  .user-menu__name { display: none; }
+}
