@@ -165,33 +165,19 @@ const supplier = await post('/suppliers', {
 const customers = [];
 for (const name of ['Cliente mostrador DEMO', 'María Ejemplo DEMO', 'Luis Ejemplo DEMO'])
   customers.push(await post('/customers', { name }));
-const variants: Array<{ variantId: string; unitCost: number }> = [];
-for (const [index, style] of [
-  {
-    name: 'Tenis urbano Nube',
-    brand: 'Paso Nube',
-    model: 'Urbano 01',
-    category: 'Deportivo',
-    price: 899,
-    cost: 420,
-  },
-  {
-    name: 'Zapato formal Roble',
-    brand: 'Camino Roble',
-    model: 'Clásico 02',
-    category: 'Formal',
-    price: 1199,
-    cost: 610,
-  },
-  {
-    name: 'Sandalia Brisa',
-    brand: 'Brisa Clara',
-    model: 'Verano 03',
-    category: 'Casual',
-    price: 549,
-    cost: 240,
-  },
-].entries()) {
+// Catálogo sintético representativo de una zapatería (marcas y modelos ficticios).
+const variants: Array<{ variantId: string; unitCost: number; price: number; sku: string }> = [];
+const styles = [
+  { name: 'Tenis urbano Nube', brand: 'Paso Nube', model: 'Urbano 01', category: 'Deportivo', price: 899, cost: 420, sizes: ['24', '25', '26', '27', '28'], colors: ['Negro', 'Blanco', 'Gris'] },
+  { name: 'Zapato formal Roble', brand: 'Camino Roble', model: 'Clásico 02', category: 'Formal', price: 1199, cost: 610, sizes: ['25', '26', '27', '28'], colors: ['Negro', 'Café'] },
+  { name: 'Sandalia Brisa', brand: 'Brisa Clara', model: 'Verano 03', category: 'Casual', price: 549, cost: 240, sizes: ['22', '23', '24', '25'], colors: ['Arena', 'Miel'] },
+  { name: 'Bota Sierra', brand: 'Camino Roble', model: 'Sierra 04', category: 'Botas', price: 1499, cost: 780, sizes: ['25', '26', '27', '28'], colors: ['Café', 'Negro'] },
+  { name: 'Flat Luna', brand: 'Brisa Clara', model: 'Luna 05', category: 'Casual', price: 649, cost: 290, sizes: ['22', '23', '24', '25', '26'], colors: ['Negro', 'Beige', 'Rosa'] },
+  { name: 'Tenis infantil Saltamontes', brand: 'Paso Nube', model: 'Kids 06', category: 'Infantil', price: 599, cost: 260, sizes: ['16', '17', '18', '19', '20'], colors: ['Azul', 'Rosa'] },
+  { name: 'Mocasín Puerto', brand: 'Camino Roble', model: 'Puerto 07', category: 'Formal', price: 1099, cost: 520, sizes: ['25', '26', '27'], colors: ['Miel', 'Café'] },
+  { name: 'Zapatilla Andar', brand: 'Paso Nube', model: 'Andar 08', category: 'Deportivo', price: 1049, cost: 500, sizes: ['23', '24', '25', '26', '27'], colors: ['Blanco', 'Marino'] },
+];
+for (const [index, style] of styles.entries()) {
   const product = await post('/catalog/models', {
     sku: 'DEMO-MOD-' + index,
     name: style.name,
@@ -200,53 +186,90 @@ for (const [index, style] of [
     category: style.category,
     description: 'Artículo ficticio para demostración local. Sin fotografía externa.',
   });
-  for (const size of ['24', '26'])
-    for (const color of ['Negro', 'Arena']) {
+  for (const size of style.sizes)
+    for (const color of style.colors) {
+      const sku = 'DEMO-' + index + '-' + size + '-' + color.toUpperCase().slice(0, 3);
       const variant = await post('/catalog/variants', {
         productId: String(product._id),
-        sku: 'DEMO-' + index + '-' + size + '-' + color.toUpperCase(),
-        barcode: 'DEMO' + index + size + color.toUpperCase(),
+        sku,
+        barcode: '750' + String(index) + size + String(style.colors.indexOf(color)).padStart(2, '0'),
         sizeSystem: 'MX',
         size,
         color,
         price: style.price,
         cost: style.cost,
-        minStock: 3,
+        minStock: 2,
       });
-      variants.push({ variantId: String(variant._id), unitCost: style.cost });
+      variants.push({ variantId: String(variant._id), unitCost: style.cost, price: style.price, sku });
     }
 }
-for (const [index, branch] of branches.entries())
-  await post('/purchases', {
+// Fechas retroactivas SOLO en la base efímera de demostración, para tendencias realistas.
+const day = 86400000;
+const backdate = async (collection: string, id: unknown, at: Date) => {
+  const _id = new mongoose.Types.ObjectId(String(id));
+  const set = { $set: { createdAt: at, updatedAt: at } };
+  await mongoose.connection.collection(collection).updateOne({ _id }, set);
+  await mongoose.connection.collection('financeentries').updateMany({ sourceId: _id }, set);
+  await mongoose.connection.collection('inventorymovements').updateMany({ referenceId: _id }, set);
+};
+const stockLeft = new Map<string, number>();
+let seed = 7;
+const rand = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+for (const [index, branch] of branches.entries()) {
+  const items = variants.map((v, i) => {
+    const quantity = index === 0 ? 3 + ((i * 7) % 6) : (i % 4 === 0 ? 1 : 2 + (i % 3));
+    stockLeft.set(branch._id + ':' + v.variantId, quantity);
+    return { variantId: v.variantId, unitCost: v.unitCost, quantity };
+  });
+  const purchase = await post('/purchases', {
     branchId: String(branch._id),
     supplierId: String(supplier._id),
     idempotencyKey: randomUUID(),
-    items: variants.map((v, i) => ({ ...v, quantity: index === 0 ? 8 : i % 3 === 0 ? 2 : 5 })),
+    items,
   });
-for (let i = 0; i < 3; i++)
-  await post('/sales', {
-    branchId: String(branches[0]!._id),
-    customerId: String(customers[i]!._id),
+  await backdate('purchases', purchase._id, new Date(Date.now() - 34 * day));
+}
+const methods = ['cash', 'card', 'transfer'];
+for (let n = 0; n < 72; n++) {
+  const branch = branches[rand() < 0.62 ? 0 : 1]!;
+  const lines: Array<{ variantId: string; quantity: number }> = [];
+  for (let k = 0; k < (rand() < 0.3 ? 2 : 1); k++) {
+    const v = variants[Math.floor(rand() * variants.length)]!;
+    const key = branch._id + ':' + v.variantId;
+    if ((stockLeft.get(key) ?? 0) > 0 && !lines.some((l) => l.variantId === v.variantId)) {
+      stockLeft.set(key, stockLeft.get(key)! - 1);
+      lines.push({ variantId: v.variantId, quantity: 1 });
+    }
+  }
+  if (!lines.length) continue;
+  const sale = await post('/sales', {
+    branchId: String(branch._id),
+    ...(rand() < 0.4 ? { customerId: String(customers[Math.floor(rand() * customers.length)]!._id) } : {}),
     idempotencyKey: randomUUID(),
-    items: [
-      { variantId: variants[i * 3]!.variantId, quantity: 1 },
-      { variantId: variants[i * 3 + 1]!.variantId, quantity: 1 },
-    ],
-    discount: i === 1 ? 50 : 0,
-    paymentMethod: i === 0 ? 'cash' : i === 1 ? 'card' : 'transfer',
+    items: lines,
+    discount: rand() < 0.15 ? 50 : 0,
+    paymentMethod: methods[Math.floor(rand() * 3)],
   });
-await post('/finance', {
-  branchId: String(branches[0]!._id),
-  type: 'expense',
-  category: 'Servicios DEMO',
-  description: 'Gasto ficticio de operación',
-  amount: 350,
-  idempotencyKey: randomUUID(),
-});
+  const daysAgo = Math.floor(Math.pow(rand(), 1.3) * 29);
+  const at = new Date(Date.now() - daysAgo * day);
+  at.setUTCHours(15 + Math.floor(rand() * 9), Math.floor(rand() * 60), 0, 0);
+  if (at.getTime() < Date.now()) await backdate('sales', sale._id, at);
+}
+for (const [i, amount] of [4800, 1200, 350].entries()) {
+  const entry = await post('/finance', {
+    branchId: String(branches[0]!._id),
+    type: 'expense',
+    category: ['Renta DEMO', 'Nómina parcial DEMO', 'Servicios DEMO'][i]!,
+    description: 'Gasto ficticio de operación',
+    amount,
+    idempotencyKey: randomUUID(),
+  });
+  await backdate('financeentries', entry._id, new Date(Date.now() - (20 - i * 8) * day));
+}
 const order = await post('/purchase-orders', {
   branchId: String(branches[1]!._id),
   supplierId: String(supplier._id),
-  items: variants.slice(0, 3).map((v) => ({ ...v, quantity: 5 })),
+  items: variants.slice(0, 3).map((v) => ({ variantId: v.variantId, unitCost: v.unitCost, quantity: 5 })),
   note: 'Pedido sintético con recepción parcial',
   idempotencyKey: randomUUID(),
 });

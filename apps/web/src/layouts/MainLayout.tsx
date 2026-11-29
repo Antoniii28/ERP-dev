@@ -1,4 +1,12 @@
+import { WorkspaceProvider } from '../auth/WorkspaceContext';
 import { AppShell } from '../components/shell/AppShell';
+import { ToastProvider } from '../components/ui';
 
-// Compatibility wrapper: existing routes keep using MainLayout while the shell evolves independently.
-export const MainLayout = AppShell;
+/** Contenedor autenticado: contexto de empresa/sucursal, avisos y shell. */
+export const MainLayout = () => (
+  <WorkspaceProvider>
+    <ToastProvider>
+      <AppShell />
+    </ToastProvider>
+  </WorkspaceProvider>
+);

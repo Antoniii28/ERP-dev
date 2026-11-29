@@ -33,6 +33,12 @@ insightsRouter.get(
   requirePermission('reports.read'),
   c.dashboard,
 );
+insightsRouter.get(
+  '/dashboard/overview',
+  authenticate,
+  requirePermission('reports.read'),
+  c.overview,
+);
 insightsRouter.get('/reports/summary', authenticate, requirePermission('reports.read'), c.report);
 insightsRouter.get(
   '/reports/summary/pdf',

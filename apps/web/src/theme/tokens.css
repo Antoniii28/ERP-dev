@@ -1,13 +1,117 @@
+/* JAFORA Design System v2 — tokens.
+   Identidad: azul tinta (marca) + verde azulado operativo (acciones) + neutros fríos.
+   Escala de espaciado base 4 px. Tipografía compacta para trabajo prolongado. */
 :root {
-  --color-brand-950:#0b1730;--color-brand-900:#101c35;--color-brand-700:#174b8a;--color-brand-600:#1677ff;--color-accent-500:#19c6c2;
-  --color-bg:#f4f7fb;--color-surface:#fff;--color-surface-subtle:#f8fafc;--color-border:#e0e8f5;--color-border-strong:#cbd7e8;
-  --color-text:#101c35;--color-text-muted:#667792;--color-text-soft:#8ba3c7;
-  --color-success:#08785d;--color-success-bg:#eafaf4;--color-warning:#9a6700;--color-warning-bg:#fff7db;--color-danger:#b4233c;--color-danger-bg:#fff1f2;--color-info:#155eef;--color-info-bg:#eff6ff;
-  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-10:40px;--space-12:48px;
-  --radius-sm:6px;--radius-md:9px;--radius-lg:14px;--radius-xl:20px;--radius-pill:999px;
-  --shadow-sm:0 1px 2px rgba(16,28,53,.06);--shadow-md:0 8px 24px rgba(16,28,53,.08);--shadow-lg:0 24px 64px rgba(16,28,53,.12);
-  --font-sans:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  --text-xs:.75rem;--text-sm:.8125rem;--text-md:.9375rem;--text-lg:1.125rem;--text-xl:1.5rem;--text-2xl:2rem;
-  --sidebar-width:264px;--sidebar-collapsed:76px;--header-height:68px;--content-max:1600px;
-  --bp-sm:600px;--bp-md:800px;--bp-lg:1050px;--bp-xl:1440px;
+  /* Marca */
+  --brand-ink: #0f1d33;
+  --brand-ink-2: #1b2b45;
+  --brand-blue: #1d5fd6;
+  --brand-teal: #0c7c84;
+
+  /* Acción primaria (contraste AA sobre blanco ≥ 4.5:1) */
+  --primary: #0b6f78;
+  --primary-hover: #095c64;
+  --primary-press: #074b52;
+  --primary-soft: #e6f4f4;
+  --primary-soft-2: #cde9ea;
+  --on-primary: #ffffff;
+  --focus: #1d5fd6;
+
+  /* Neutros */
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #eef2f6;
+  --border: #e3e8ef;
+  --border-strong: #cdd5df;
+  --text: #121a26;
+  --text-2: #435064;
+  --text-3: #667387;
+  --text-inverse: #ffffff;
+
+  /* Semánticos (texto sobre fondo suave cumple AA) */
+  --success: #11744a;
+  --success-bg: #e8f6ee;
+  --success-border: #b7e2c8;
+  --warning: #8a5a00;
+  --warning-bg: #fff6e0;
+  --warning-border: #f5d48b;
+  --danger: #b42318;
+  --danger-bg: #fdecea;
+  --danger-border: #f5b8b1;
+  --info: #1d5fd6;
+  --info-bg: #eaf1fd;
+  --info-border: #bcd2f7;
+  --neutral-bg: #eef1f5;
+
+  /* Datos (gráficas) — validadas con dataviz/validate_palette (luz, croma, CVD, contraste) */
+  --chart-1: #00909a;
+  --chart-2: #d0541a;
+  --chart-3: #3b6fe0;
+  --chart-grid: #e8edf3;
+
+  /* Tipografía */
+  --font: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-num: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --fs-11: 0.6875rem;
+  --fs-12: 0.75rem;
+  --fs-13: 0.8125rem;
+  --fs-14: 0.875rem;
+  --fs-16: 1rem;
+  --fs-18: 1.125rem;
+  --fs-20: 1.25rem;
+  --fs-24: 1.5rem;
+  --fs-28: 1.75rem;
+  --lh-tight: 1.2;
+  --lh: 1.45;
+
+  /* Espaciado */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+
+  /* Forma */
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-pill: 999px;
+  --shadow-1: 0 1px 2px rgba(15, 29, 51, 0.06);
+  --shadow-2: 0 4px 12px rgba(15, 29, 51, 0.08);
+  --shadow-3: 0 16px 40px rgba(15, 29, 51, 0.16);
+
+  /* Controles y layout */
+  --control-h: 36px;
+  --control-h-sm: 30px;
+  --row-h: 40px;
+  --side-w: 232px;
+  --side-w-collapsed: 64px;
+  --top-h: 56px;
+  --page-max: 1680px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur: 140ms;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --control-h: 44px;
+    --control-h-sm: 40px;
+    --row-h: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

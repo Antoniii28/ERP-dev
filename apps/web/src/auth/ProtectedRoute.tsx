@@ -3,6 +3,6 @@ import { useAuth } from './AuthContext';
 
 export const ProtectedRoute = () => {
   const { user, loading } = useAuth();
-  if (loading) return <div className="auth-loading">Cargando JAFORA ERP…</div>;
+  if (loading) return <div className="auth-loading" role="status"><span className="spinner" aria-hidden="true" />Cargando JAFORA ERP…</div>;
   return user ? <Outlet /> : <Navigate to="/login" replace />;
 };

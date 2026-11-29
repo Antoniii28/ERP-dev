@@ -7,6 +7,7 @@ import { ProductModel } from '../models/Product.js';
 import { ProductVariantModel } from '../models/ProductVariant.js';
 import { InventoryModel } from '../models/Inventory.js';
 import { VariantStockModel } from '../models/VariantStock.js';
+import { BranchModel } from '../models/Branch.js';
 import { executeOperation } from '../services/operationService.js';
 import { writeAudit } from '../services/auditService.js';
 import {
@@ -231,6 +232,14 @@ export const balances = async (req: AuthRequest, res: Response, next: NextFuncti
           ' · ' +
           variant.color,
         barcode: variant.barcode,
+        productName: parent?.name ?? null,
+        brand: parent?.brand ?? '',
+        model: parent?.model ?? '',
+        category: parent?.category ?? '',
+        imageUrl: variant.imageUrl ?? parent?.imageUrls?.[0] ?? null,
+        sizeSystem: variant.sizeSystem,
+        size: variant.size,
+        color: variant.color,
         price: variant.price,
         ...(canCost ? { cost: variant.cost } : {}),
         isActive: Boolean(parent?.isActive && variant.isActive),
@@ -261,7 +270,7 @@ export const balances = async (req: AuthRequest, res: Response, next: NextFuncti
       .filter(
         (row) =>
           !q ||
-          [row.sku, row.label, row.barcode].some((v) =>
+          [row.sku, row.label, row.barcode, row.brand, row.model, row.category].some((v) =>
             String(v ?? '')
               .toLocaleLowerCase()
               .includes(q),
@@ -275,6 +284,58 @@ export const balances = async (req: AuthRequest, res: Response, next: NextFuncti
         total: filtered.length,
         page,
         limit,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Disponibilidad de un modelo por talla, color y sucursal (consulta; sin costos). */
+export const availability = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const companyId = scopedCompanyId(req, req.query.companyId);
+    if (!companyId) throw new ValidationError('Selecciona una empresa');
+    const company = validId(companyId),
+      productId = validId(req.query.productId);
+    const product = await ProductModel.findOne({ _id: productId, companyId: company }).lean();
+    if (!product) throw new ValidationError('Modelo no válido');
+    const [variants, branches] = await Promise.all([
+      ProductVariantModel.find({ companyId: company, productId }).lean(),
+      BranchModel.find({ companyId: company, isActive: true }).select('name code').sort({ name: 1 }).lean(),
+    ]);
+    const balances = await VariantStockModel.find({
+      companyId: company,
+      variantId: { $in: variants.map((v) => v._id) },
+    }).lean();
+    const qty = new Map(balances.map((b) => [String(b.variantId) + ':' + String(b.branchId), b.quantity]));
+    res.json({
+      success: true,
+      data: {
+        product: {
+          _id: String(product._id),
+          name: product.name,
+          brand: product.brand,
+          model: product.model,
+          category: product.category,
+          sku: product.sku,
+          imageUrl: product.imageUrls?.[0] ?? null,
+          isActive: product.isActive,
+        },
+        branches: branches.map((b) => ({ _id: String(b._id), name: b.name, code: b.code })),
+        variants: variants.map((v) => ({
+          variantId: String(v._id),
+          sku: v.sku,
+          size: v.size,
+          sizeSystem: v.sizeSystem,
+          color: v.color,
+          price: v.price,
+          minStock: v.minStock,
+          isActive: Boolean(product.isActive && v.isActive),
+          byBranch: Object.fromEntries(
+            branches.map((b) => [String(b._id), qty.get(String(v._id) + ':' + String(b._id)) ?? 0]),
+          ),
+        })),
       },
     });
   } catch (error) {

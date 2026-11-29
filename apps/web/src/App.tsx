@@ -1,5 +1,7 @@
 import { PurchaseOrdersPage } from './screens/PurchaseOrdersPage';
 import { TradeDeskPage } from './screens/TradeDeskPage';
+import { PosPage } from './screens/PosPage';
+import { SalesPage } from './screens/SalesPage';
 import { StockPage } from './screens/StockPage';
 import { CatalogPage } from './screens/CatalogPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
@@ -32,7 +34,8 @@ const App = () => (
         <Route path="/roles" element={<RolesPage />} />
         <Route path="/organizations" element={<OrganizationsPage />} />
         <Route path="/purchase-orders" element={<PurchaseOrdersPage />} />
-        <Route path="/pos" element={<TradeDeskPage key="pos" />} />
+        <Route path="/pos" element={<PosPage />} />
+        <Route path="/sales" element={<SalesPage />} />
         <Route path="/stock" element={<StockPage />} />
         <Route path="/catalog" element={<CatalogPage />} />
         <Route

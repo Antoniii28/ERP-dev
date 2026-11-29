@@ -49,6 +49,18 @@ stockRouter.get(
   ]),
   stock.balances,
 );
+stockRouter.get(
+  '/availability',
+  requireAnyPermission([
+    'inventory.read',
+    'inventory.update',
+    'inventory.transfer',
+    'sales.create',
+    'purchases.create',
+    'products.read',
+  ]),
+  stock.availability,
+);
 stockRouter.get('/movements', requirePermission('inventory.read'), stock.movements);
 stockRouter.post(
   '/adjustments',

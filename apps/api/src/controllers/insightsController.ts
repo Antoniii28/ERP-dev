@@ -1,6 +1,7 @@
 import { buildReportPdf, reportTypes, type ReportType } from '../services/reportPdfService.js';
 import { inventorySummary } from '../services/inventorySummaryService.js';
-import { businessReport } from '../services/reportService.js';
+import { businessReport, reportScope } from '../services/reportService.js';
+import { PurchaseOrderModel } from '../models/PurchaseOrder.js';
 import { validId } from '../services/stockService.js';
 import type { NextFunction, Response } from 'express';
 import { scopedCompanyId, type AuthRequest } from '../middlewares/auth.js';
@@ -187,5 +188,96 @@ export const recommendations = wrap(async (req, res) => {
     success: true,
     data: { engine: 'rules-v1', generatedAt: new Date().toISOString(), items },
     message: 'Recomendaciones generadas',
+  });
+});
+
+/**
+ * Resumen del tablero con filtros de fecha y sucursal. Reutiliza el mismo alcance y las mismas
+ * reglas que el reporte (ventas netas de devoluciones, flujo por fecha del movimiento, fechas UTC).
+ */
+export const overview = wrap(async (req, res) => {
+  const scope = await reportScope(req);
+  const report = await businessReport(req);
+  const netSale = { $subtract: ['$total', { $ifNull: ['$refundedTotal', 0] }] };
+  const day = { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } };
+  const day0 = 86400000;
+  const previous =
+    scope.from && scope.to
+      ? {
+          from: new Date(scope.from.getTime() - (scope.to.getTime() - scope.from.getTime() + day0)),
+          until: scope.from,
+        }
+      : null;
+  const base = { ...scope.filter } as Record<string, unknown>;
+  delete base.createdAt;
+  const [salesTrend, cashTrend, previousSales, openOrders] = await Promise.all([
+    SaleModel.aggregate<{ _id: string; total: number; count: number }>([
+      { $match: { ...scope.filter, status: 'completed' } },
+      { $group: { _id: day, total: { $sum: netSale }, count: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+    ]),
+    FinanceEntryModel.aggregate<{ _id: { day: string; type: string }; total: number }>([
+      { $match: scope.filter },
+      { $group: { _id: { day, type: '$type' }, total: { $sum: '$amount' } } },
+    ]),
+    previous
+      ? SaleModel.aggregate<{ _id: null; total: number; count: number }>([
+          {
+            $match: {
+              ...base,
+              status: 'completed',
+              createdAt: { $gte: previous.from, $lt: previous.until },
+            },
+          },
+          { $group: { _id: null, total: { $sum: netSale }, count: { $sum: 1 } } },
+        ])
+      : Promise.resolve([]),
+    PurchaseOrderModel.countDocuments({ ...base, status: { $in: ['ordered', 'partial'] } }),
+  ]);
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const salesCount = salesTrend.reduce((a, d) => a + d.count, 0);
+  const days = new Map<string, { date: string; sales: number; count: number; income: number; expense: number }>();
+  const entry = (date: string) => {
+    if (!days.has(date)) days.set(date, { date, sales: 0, count: 0, income: 0, expense: 0 });
+    return days.get(date)!;
+  };
+  for (const d of salesTrend) Object.assign(entry(d._id), { sales: round(d.total), count: d.count });
+  for (const c of cashTrend) entry(c._id.day)[c._id.type === 'income' ? 'income' : 'expense'] += round(c.total);
+  res.json({
+    success: true,
+    data: {
+      identity: report.identity,
+      scope: report.scope,
+      summary: {
+        ...report.summary,
+        salesCount,
+        averageTicket: salesCount ? round(report.summary.salesTotal / salesCount) : 0,
+        previousSalesTotal: previous ? round(previousSales[0]?.total ?? 0) : null,
+        previousSalesCount: previous ? (previousSales[0]?.count ?? 0) : null,
+        openOrders,
+      },
+      trend: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
+      byBranch: report.byBranch,
+      topProducts: report.topProducts.slice(0, 6),
+      inventory: {
+        products: report.inventory.products,
+        variants: report.inventory.variants,
+        inventoryUnits: report.inventory.inventoryUnits,
+        lowStock: report.inventory.lowStock,
+        alerts: report.inventory.alerts.slice(0, 8),
+      },
+      recentSales: report.sales.slice(0, 8).map((s) => ({
+        _id: String(s._id),
+        createdAt: s.createdAt,
+        total: s.total,
+        refundedTotal: s.refundedTotal ?? 0,
+        status: s.status,
+        paymentMethod: s.paymentMethod,
+        items: s.items.reduce((a, i) => a + i.quantity, 0),
+        branch: (s.branchId as unknown as { name?: string })?.name ?? '',
+      })),
+      basis: report.basis,
+    },
+    message: 'Resumen obtenido',
   });
 });
