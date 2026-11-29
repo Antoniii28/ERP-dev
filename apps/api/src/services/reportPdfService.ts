@@ -1,3 +1,4 @@
+import { localDay } from './timeService.js';
 import type { businessReport } from './reportService.js';
 export const reportTypes = ['executive', 'sales', 'purchases', 'inventory', 'finance'] as const;
 export type ReportType = (typeof reportTypes)[number];
@@ -24,7 +25,9 @@ const money = (n: number) => '$ ' + n.toFixed(2);
 const mx = (n: number) =>
   (n < 0 ? '-' : '') + '$' + Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const folioOf = (id: unknown) => '#' + String(id).slice(-6).toUpperCase();
-const date = (v: unknown) => new Date(v as string).toISOString().slice(0, 10);
+let zone = 'America/Mexico_City';
+/** Fecha local del negocio (la base guarda UTC). */
+const date = (v: unknown) => localDay(v as string, zone);
 const status = (v: string) =>
   (
     ({
@@ -41,6 +44,7 @@ const wrap = (s: unknown, max: number) => {
   return words.map((s) => s.trim());
 };
 export const buildReportPdf = (data: ReportData, type: ReportType = 'executive') => {
+  zone = data.scope.timezone;
   const pages: string[][] = [];
   let commands: string[] = [];
   let y = 0;
@@ -70,7 +74,9 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
     text('JAFORA', 56, 806, 20, true, '1 1 1');
     text(titles[type], 56, 784, 11, false, '0.75 0.90 0.93');
     text(
-      'Generado ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+      'Generado ' +
+        new Intl.DateTimeFormat('es-MX', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' }).format(new Date()) +
+        ' (hora local)',
       360,
       805,
       8,
@@ -80,10 +86,12 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
     text(clean(data.identity.company).slice(0, 94), 40, 727, 11, true);
     text('Sucursal: ' + clean(data.identity.branch).slice(0, 85), 40, 710, 9);
     text(
-      'Fechas UTC: ' +
+      'Periodo: ' +
         (data.scope.from ?? 'inicio') +
         ' a ' +
         (data.scope.to ?? 'hoy') +
+        ' | Zona horaria: ' +
+        zone +
         ' | Moneda: MXN',
       40,
       694,
@@ -198,7 +206,7 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
     table(
       'Ventas recientes - neto vigente',
       [
-        { label: 'Fecha UTC', width: 77 },
+        { label: 'Fecha', width: 77 },
         { label: 'Documento / estado', width: 235 },
         { label: 'Original', width: 110, align: 'right' },
         { label: 'Neto vigente', width: 110, align: 'right' },
@@ -214,7 +222,7 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
     table(
       'Compras recientes - vigentes',
       [
-        { label: 'Fecha UTC', width: 77 },
+        { label: 'Fecha', width: 77 },
         { label: 'Documento / estado', width: 235 },
         { label: 'Original', width: 110, align: 'right' },
         { label: 'Vigente', width: 110, align: 'right' },
@@ -263,7 +271,7 @@ export const buildReportPdf = (data: ReportData, type: ReportType = 'executive')
     table(
       'Movimientos financieros recientes',
       [
-        { label: 'Fecha UTC', width: 75 },
+        { label: 'Fecha', width: 75 },
         { label: 'Tipo / categoría', width: 200 },
         { label: 'Referencia', width: 145 },
         { label: 'Importe', width: 112, align: 'right' },

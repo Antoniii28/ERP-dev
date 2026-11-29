@@ -8,6 +8,7 @@ import { ProductVariantModel } from '../models/ProductVariant.js';
 import { InventoryModel } from '../models/Inventory.js';
 import { VariantStockModel } from '../models/VariantStock.js';
 import { BranchModel } from '../models/Branch.js';
+import { photosFor, thumbFor } from './imageController.js';
 import { executeOperation } from '../services/operationService.js';
 import { writeAudit } from '../services/auditService.js';
 import {
@@ -200,6 +201,7 @@ export const balances = async (req: AuthRequest, res: Response, next: NextFuncti
       VariantStockModel.find({ companyId, branchId }).lean(),
     ]);
     const parents = new Map(products.map((p) => [String(p._id), p]));
+    const photos = await photosFor(String(companyId), products.filter((p) => p.kind === 'style').map((p) => p._id));
     const lp = new Map(legacy.map((p) => [String(p.productId), p.quantity]));
     const vp = new Map(variantStock.map((p) => [String(p.variantId), p.quantity]));
     const canCost = req.auth!.permissions.some((p) => p === '*' || p === 'purchases.create');
@@ -236,7 +238,7 @@ export const balances = async (req: AuthRequest, res: Response, next: NextFuncti
         brand: parent?.brand ?? '',
         model: parent?.model ?? '',
         category: parent?.category ?? '',
-        imageUrl: variant.imageUrl ?? parent?.imageUrls?.[0] ?? null,
+        imageUrl: thumbFor(photos.get(String(variant.productId)), variant.color) ?? variant.imageUrl ?? parent?.imageUrls?.[0] ?? null,
         sizeSystem: variant.sizeSystem,
         size: variant.size,
         color: variant.color,
@@ -309,6 +311,7 @@ export const availability = async (req: AuthRequest, res: Response, next: NextFu
       variantId: { $in: variants.map((v) => v._id) },
     }).lean();
     const qty = new Map(balances.map((b) => [String(b.variantId) + ':' + String(b.branchId), b.quantity]));
+    const productPhotos = (await photosFor(String(company), [product._id])).get(String(product._id)) ?? [];
     res.json({
       success: true,
       data: {
@@ -319,9 +322,10 @@ export const availability = async (req: AuthRequest, res: Response, next: NextFu
           model: product.model,
           category: product.category,
           sku: product.sku,
-          imageUrl: product.imageUrls?.[0] ?? null,
+          imageUrl: productPhotos[0]?.url ?? product.imageUrls?.[0] ?? null,
           isActive: product.isActive,
         },
+        images: productPhotos,
         branches: branches.map((b) => ({ _id: String(b._id), name: b.name, code: b.code })),
         variants: variants.map((v) => ({
           variantId: String(v._id),

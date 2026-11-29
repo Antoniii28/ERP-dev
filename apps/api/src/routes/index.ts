@@ -5,6 +5,7 @@ import { Router } from 'express';
 
 import { authenticate, requireAnyPermission } from '../middlewares/auth.js';
 import { operationLookups } from '../controllers/lookupController.js';
+import { serveMedia } from '../controllers/imageController.js';
 import { authRouter } from './auth.js';
 import { branchesRouter } from './branches.js';
 import { companiesRouter } from './companies.js';
@@ -43,6 +44,8 @@ apiRouter.get(
   ]),
   operationLookups,
 );
+// Archivos de fotografías con URL firmada (caducidad y firma HMAC ligadas a empresa y archivo).
+apiRouter.get('/media/:companyId/:file', serveMedia);
 apiRouter.use('/health', healthRouter);
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/users', usersRouter);

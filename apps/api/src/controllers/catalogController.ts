@@ -8,6 +8,7 @@ import { ProductModel } from '../models/Product.js';
 import { ProductVariantModel } from '../models/ProductVariant.js';
 import { ensureActiveCompany } from '../services/authorizationService.js';
 import { writeAudit } from '../services/auditService.js';
+import { photosFor } from './imageController.js';
 
 const wrap =
   (fn: (req: AuthRequest, res: Response) => Promise<void>) =>
@@ -61,9 +62,19 @@ export const listModels = wrap(async (req, res) => {
       .lean(),
     ProductModel.countDocuments(filter),
   ]);
+  // Fotografías (URL firmadas) por modelo; el campo histórico imageUrls se conserva.
+  const byCompany = new Map<string, typeof items>();
+  for (const m of items) byCompany.set(String(m.companyId), [...(byCompany.get(String(m.companyId)) ?? []), m]);
+  const photos = new Map<string, Awaited<ReturnType<typeof photosFor>> extends Map<string, infer V> ? V : never>();
+  for (const [cid, models] of byCompany) for (const [k, v] of await photosFor(cid, models.map((m) => m._id))) photos.set(k, v);
   res.json({
     success: true,
-    data: { items, total, page: query.page, limit: query.limit },
+    data: {
+      items: items.map((m) => ({ ...m, images: photos.get(String(m._id)) ?? [], coverUrl: photos.get(String(m._id))?.[0]?.thumbUrl ?? null })),
+      total,
+      page: query.page,
+      limit: query.limit,
+    },
     message: 'Modelos obtenidos',
   });
 });

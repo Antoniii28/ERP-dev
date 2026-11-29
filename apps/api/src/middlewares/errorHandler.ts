@@ -61,6 +61,10 @@ export const errorHandler = (
           persistenceError.type === 'entity.parse.failed'
         ? 400
         : (error.statusCode ?? 500);
+  if (persistenceError.type === 'entity.too.large') {
+    res.status(413).json({ success: false, data: null, message: 'El archivo excede el tamaño permitido (máximo 5 MB por fotografía)' });
+    return;
+  }
   if (persistenceError.code === 11000)
     error = new Error('Ya existe un registro con ese identificador');
   if (error.name === 'CastError') error = new Error('Identificador no válido');

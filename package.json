@@ -34,6 +34,7 @@
     "mobile:build:qa": "tsx scripts/prepare-android-qa.ts --build",
     "mobile:build:release": "tsx scripts/prepare-android-qa.ts --build --release",
     "dev:demo": "tsx scripts/demo-server.ts",
+    "demo:stop": "node -e \"require('fs').writeFileSync('.qa-android/demo/stop.request', String(Date.now()))\"",
     "dev:mobile:demo": "tsx scripts/mobile-demo.ts"
   },
   "devDependencies": {

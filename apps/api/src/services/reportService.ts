@@ -9,6 +9,7 @@ import { PurchaseModel } from '../models/Purchase.js';
 import { FinanceEntryModel } from '../models/FinanceEntry.js';
 import { BranchModel } from '../models/Branch.js';
 import { inventorySummary } from './inventorySummaryService.js';
+import { DEFAULT_TIMEZONE, addDays, isValidTimezone, zonedDayStart } from './timeService.js';
 const rounded = (value: number) => Math.round(value * 100) / 100;
 const date = (value: unknown, label: string) => {
   if (value === undefined || value === '') return undefined;
@@ -30,15 +31,19 @@ export const reportScope = async (req: AuthRequest) => {
   const from = date(req.query.from, 'Fecha inicial'),
     to = date(req.query.to, 'Fecha final');
   if (from && to && from > to) throw new ValidationError('El intervalo de fechas no es válido');
-  const until = to ? new Date(to.getTime() + 86400000) : undefined;
+  // Los días del filtro son días LOCALES del negocio (zona de la empresa), no días UTC.
+  const company = companyId ? await CompanyModel.findById(companyId).select('timezone').lean<{ timezone?: string }>() : null;
+  const timezone = isValidTimezone(company?.timezone) ? company!.timezone! : DEFAULT_TIMEZONE;
+  const start = from ? zonedDayStart(from.toISOString().slice(0, 10), timezone) : undefined;
+  const until = to ? zonedDayStart(addDays(to.toISOString().slice(0, 10), 1), timezone) : undefined;
   const filter = {
     ...(companyId ? { companyId: new Types.ObjectId(companyId) } : {}),
     ...(branchId ? { branchId: new Types.ObjectId(branchId) } : {}),
     ...(from || until
-      ? { createdAt: { ...(from ? { $gte: from } : {}), ...(until ? { $lt: until } : {}) } }
+      ? { createdAt: { ...(start ? { $gte: start } : {}), ...(until ? { $lt: until } : {}) } }
       : {}),
   };
-  return { companyId, branchId, from, to, filter };
+  return { companyId, branchId, from, to, start, until, timezone, filter };
 };
 type Total = { _id: null; total: number };
 type BranchTotal = { _id: Types.ObjectId; total: number; count: number };
@@ -218,6 +223,9 @@ export const businessReport = async (req: AuthRequest) => {
       variants: stock.variants,
       inventoryUnits: stock.inventoryUnits,
       lowStock: stock.lowStock.length,
+      // Desglose: combinaciones agotadas y variantes distintas afectadas (H-18).
+      outOfStock: stock.lowStock.filter((l) => l.quantity <= 0).length,
+      lowStockVariants: new Set(stock.lowStock.map((l) => l.variantId ?? l.productId)).size,
       alerts: stock.lowStock.slice(0, 100),
       truncated: stock.lowStock.length > 100,
     },
@@ -226,9 +234,10 @@ export const businessReport = async (req: AuthRequest) => {
       branchId: scope.branchId ?? null,
       from: scope.from?.toISOString().slice(0, 10) ?? null,
       to: scope.to?.toISOString().slice(0, 10) ?? null,
+      timezone: scope.timezone,
     },
     limits: { recentSales: 50, recentPurchases: 50, recentFinance: 100, topProducts: 25 },
     basis:
-      'Ventas netas por fecha del documento con devoluciones acumuladas; flujo financiero por fecha del movimiento. Inventario al momento de consultar.',
+      'Ventas netas por fecha del documento (días en ' + scope.timezone + ') con devoluciones acumuladas; flujo financiero por fecha del movimiento. Inventario al momento de consultar.',
   };
 };

@@ -70,7 +70,22 @@ export interface FootwearModel {
   category: string;
   description?: string;
   imageUrls: string[];
+  /** Fotografías almacenadas (URL firmadas temporales, relativas a la API). */
+  images?: ProductPhoto[];
+  coverUrl?: string | null;
   isActive: boolean;
+}
+export interface ProductPhoto {
+  _id: Id;
+  productId: Id;
+  color: string | null;
+  colorKey: string | null;
+  isPrimary: boolean;
+  width: number;
+  height: number;
+  bytes: number;
+  url: string | null;
+  thumbUrl: string | null;
 }
 export interface FootwearVariant {
   _id: Id;

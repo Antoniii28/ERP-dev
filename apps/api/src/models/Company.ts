@@ -6,6 +6,8 @@ const companySchema = new Schema({
   taxId: { type: String, default: '', trim: true, uppercase: true },
   email: { type: String, default: '', trim: true, lowercase: true },
   phone: { type: String, default: '', trim: true },
+  /** Zona horaria IANA del negocio para periodos y agrupaciones diarias. */
+  timezone: { type: String, default: 'America/Mexico_City', trim: true },
   isActive: { type: Boolean, default: true },
 }, { timestamps: true });
 

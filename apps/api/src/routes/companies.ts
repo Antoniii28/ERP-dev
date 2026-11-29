@@ -1,3 +1,4 @@
+import { isValidTimezone } from '../services/timeService.js';
 import { Router } from 'express';
 import { z } from 'zod';
 
@@ -20,6 +21,7 @@ const schema = z.object({
   taxId: z.string().max(30).optional(),
   email: z.union([z.email(), z.literal('')]).optional(),
   phone: z.string().max(30).optional(),
+  timezone: z.string().max(64).refine((tz) => isValidTimezone(tz), 'Zona horaria no válida').optional(),
 });
 const updateSchema = schema.partial().extend({ isActive: z.boolean().optional() });
 

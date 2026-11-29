@@ -28,6 +28,9 @@ type AuthValue = {
 };
 
 const API = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api/v1';
+/** Convierte la ruta firmada de una fotografía (relativa a la API) en URL absoluta. */
+export const mediaUrl = (path: string | null | undefined) =>
+  !path ? null : path.startsWith('/api/') ? API.replace(/\/api\/v1\/?$/, '') + path : path;
 const AuthContext = createContext<AuthValue | null>(null);
 const getAccess = () => sessionStorage.getItem('jafora.access');
 

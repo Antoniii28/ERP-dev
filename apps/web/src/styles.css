@@ -827,6 +827,24 @@ kbd {
   border-radius: var(--r-lg);
   overflow: hidden;
 }
+/* Tableta (H-14): cinco indicadores en 3 + 2 sin huecos. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .kpis:has(> .kpi:nth-child(5):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .kpis:has(> .kpi:nth-child(5):last-child) > .kpi {
+    grid-column: span 2;
+    border-bottom: 1px solid var(--border);
+  }
+  .kpis:has(> .kpi:nth-child(5):last-child) > .kpi:nth-child(n + 4) {
+    grid-column: span 3;
+    border-bottom: 0;
+  }
+  .kpis:has(> .kpi:nth-child(5):last-child) > .kpi:nth-child(3),
+  .kpis:has(> .kpi:nth-child(5):last-child) > .kpi:nth-child(5) {
+    border-right: 0;
+  }
+}
 .kpi {
   padding: 12px 16px;
   border-right: 1px solid var(--border);
@@ -1719,6 +1737,22 @@ button.list__item {
   width: 64px;
   height: 64px;
 }
+.thumb--sm {
+  width: 32px;
+  height: 32px;
+}
+.thumb--tile {
+  width: 52px;
+  height: 52px;
+}
+.thumb--xl {
+  width: 96px;
+  height: 96px;
+  background: #fff;
+}
+.thumb--xl img {
+  object-fit: contain;
+}
 .stock-pill {
   display: inline-flex;
   align-items: center;
@@ -2364,4 +2398,116 @@ button.list__item {
 
 @media (max-width: 1100px) {
   .user-menu__name { display: none; }
+}
+
+/* ========== Fotografías de calzado ========== */
+.dropzone {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  color: var(--text-2);
+  transition: border-color 0.15s, background 0.15s;
+}
+.dropzone > .icon { width: 28px; height: 28px; flex: none; color: var(--primary); }
+.dropzone--compact { padding: 10px 12px; }
+.dropzone--compact > .icon { width: 20px; height: 20px; }
+.dropzone.is-over { border-color: var(--primary); background: var(--primary-soft); }
+.dropzone.is-disabled { opacity: 0.6; }
+.photo-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
+}
+.photo-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.photo-card.is-primary { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.photo-card__img { display: block; }
+.photo-card__frame {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--surface-3);
+  color: var(--text-3);
+}
+.photo-card__frame img { width: 100%; height: 100%; object-fit: cover; }
+.photo-card__badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--primary);
+  color: #fff;
+}
+.photo-card__tools { display: flex; flex-direction: column; gap: 4px; }
+.photo-card__tools select { height: 28px; font-size: 12px; }
+.photo-card__tools .btn-group { justify-content: flex-end; gap: 2px; }
+.photo-pending { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.photo-pending li { position: relative; }
+.photo-pending img { width: 72px; height: 72px; object-fit: cover; border-radius: var(--r-md); border: 1px solid var(--border); display: block; }
+.photo-pending button { position: absolute; top: -6px; right: -6px; }
+.photo-hero {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 220px;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--surface-3);
+  color: var(--text-3);
+}
+.photo-hero img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.photo-hero .icon { width: 40px; height: 40px; }
+
+/* ========== Permisos de roles ========== */
+.perm-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.perm-group {
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.perm-group legend {
+  padding: 0 4px;
+}
+.perm {
+  font-size: 13px;
+  align-items: flex-start;
+}
+.perm.is-disabled {
+  opacity: 0.55;
+}
+.table .chip {
+  height: 22px;
+  padding: 0 8px;
+  font-weight: 500;
 }

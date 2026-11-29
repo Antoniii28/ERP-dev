@@ -50,6 +50,8 @@ type Overview = {
     variants: number;
     inventoryUnits: number;
     lowStock: number;
+    outOfStock?: number;
+    lowStockVariants?: number;
     alerts: Array<{
       id: string;
       name: string;
@@ -207,7 +209,7 @@ export const DashboardPage = () => {
         data.inventory.lowStock > 0 && {
           tone: 'warning' as const,
           icon: 'boxes' as const,
-          title: number(data.inventory.lowStock) + ' variantes en o bajo el mínimo',
+          title: number(data.inventory.lowStock) + (data.inventory.lowStock === 1 ? ' talla por sucursal en o bajo el mínimo' : ' tallas por sucursal en o bajo el mínimo'),
           sub: 'Revisa tallas por reponer antes de que se agoten.',
           to: '/stock?estado=bajo',
           action: 'Ver existencias',
@@ -392,7 +394,11 @@ export const DashboardPage = () => {
               >
                 {number(data.inventory.lowStock)}
               </span>
-              <span className="kpi__meta">variantes en o bajo mínimo</span>
+              <span className="kpi__meta" title="Cada alerta es una talla y color en una sucursal que está en su mínimo o por debajo">
+                {data.inventory.outOfStock != null
+                  ? `${number(data.inventory.outOfStock)} agotadas · ${number(data.inventory.lowStock - data.inventory.outOfStock)} bajas`
+                  : 'tallas por sucursal en o bajo mínimo'}
+              </span>
             </div>
           </section>
 

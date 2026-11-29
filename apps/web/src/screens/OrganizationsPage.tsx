@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { useWorkspace } from '../auth/WorkspaceContext';
+import { Alert, Badge, Drawer, Empty, Icon, PageHead, errorText, useToast } from '../components/ui';
 
 type Company = {
   _id: string;
@@ -8,6 +10,7 @@ type Company = {
   taxId?: string;
   email?: string;
   phone?: string;
+  timezone?: string;
   isActive: boolean;
 };
 type Branch = {
@@ -19,382 +22,358 @@ type Branch = {
   phone?: string;
   isActive: boolean;
 };
-type CompanyEdit = Omit<Company, '_id'>;
-type BranchEdit = { name: string; code: string; address: string; phone: string; isActive: boolean };
+type CompanyForm = { name: string; legalName: string; taxId: string; email: string; phone: string; timezone: string; isActive: boolean };
+type BranchForm = { companyId: string; name: string; code: string; address: string; phone: string; isActive: boolean };
+/** Zonas IANA habituales en México; los periodos de reportes se calculan con la zona de la empresa. */
+const TIMEZONES: Array<[string, string]> = [
+  ['America/Mexico_City', 'Centro (Ciudad de México, Tlaxcala, Puebla)'],
+  ['America/Monterrey', 'Noreste (Monterrey)'],
+  ['America/Merida', 'Sureste (Mérida)'],
+  ['America/Cancun', 'Quintana Roo (Cancún)'],
+  ['America/Chihuahua', 'Chihuahua'],
+  ['America/Mazatlan', 'Pacífico (Mazatlán)'],
+  ['America/Hermosillo', 'Sonora (Hermosillo)'],
+  ['America/Tijuana', 'Noroeste (Tijuana)'],
+];
+const tzLabel = (tz?: string) => TIMEZONES.find(([id]) => id === (tz || 'America/Mexico_City'))?.[1] ?? tz;
+const companyOf = (b: Branch) => (typeof b.companyId === 'string' ? b.companyId : b.companyId._id);
+
+const Field = ({ label, required, children, hint }: { label: string; required?: boolean; children: ReactNode; hint?: string }) => (
+  <label className="field">
+    <span>
+      {label}
+      {required && <span className="field__req" aria-hidden="true" />}
+    </span>
+    {children}
+    {hint && <span className="field__hint">{hint}</span>}
+  </label>
+);
 
 export const OrganizationsPage = () => {
   const { user, api } = useAuth();
-  const can = useCallback(
-    (permission: string) =>
-      user?.roles.some(
-        (role) => role.permissions.includes('*') || role.permissions.includes(permission),
-      ) ?? false,
-    [user],
-  );
-  const [companies, setCompanies] = useState<Company[]>([]),
-    [branches, setBranches] = useState<Branch[]>([]);
+  const ws = useWorkspace();
+  const toast = useToast();
+  const platform = !user?.companyId;
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [error, setError] = useState('');
-  const [company, setCompany] = useState({
-    name: '',
-    legalName: '',
-    taxId: '',
-    email: '',
-    phone: '',
-  });
-  const [branch, setBranch] = useState({
-    companyId: '',
-    name: '',
-    code: '',
-    address: '',
-    phone: '',
-  });
-  const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null),
-    [companyEdit, setCompanyEdit] = useState<CompanyEdit | null>(null);
-  const [editingBranchId, setEditingBranchId] = useState<string | null>(null),
-    [branchEdit, setBranchEdit] = useState<BranchEdit | null>(null);
-
+  const [companyDrawer, setCompanyDrawer] = useState<Company | 'new' | null>(null);
+  const [branchDrawer, setBranchDrawer] = useState<Branch | 'new' | null>(null);
   const load = useCallback(async () => {
     try {
       setError('');
-      const cs = can('companies.read') ? await api<Company[]>('/companies') : [];
-      setCompanies(cs);
-      const firstCompanyId = cs[0]?._id;
-      if (firstCompanyId) setBranch((x) => ({ ...x, companyId: x.companyId || firstCompanyId }));
-      setBranches(can('branches.read') ? await api<Branch[]>('/branches') : []);
+      setCompanies(ws.can('companies.read') ? await api<Company[]>('/companies') : []);
+      setBranches(ws.can('branches.read') ? await api<Branch[]>('/branches') : []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Error al cargar organizaciones');
+      setError(errorText(e, 'No fue posible cargar la organización.'));
     }
-  }, [api, can]);
+  }, [api, ws]);
   useEffect(() => {
     void load();
   }, [load]);
-
-  const createCompany = async (e: FormEvent) => {
-    e.preventDefault();
-    try {
-      await api('/companies', { method: 'POST', body: JSON.stringify(company) });
-      setCompany({ name: '', legalName: '', taxId: '', email: '', phone: '' });
-      await load();
-    } catch (x) {
-      setError(x instanceof Error ? x.message : 'Error al crear empresa');
-    }
+  const saved = async (message: string) => {
+    setCompanyDrawer(null);
+    setBranchDrawer(null);
+    toast(message);
+    await load();
   };
-  const createBranch = async (e: FormEvent) => {
-    e.preventDefault();
-    try {
-      await api('/branches', { method: 'POST', body: JSON.stringify(branch) });
-      setBranch((x) => ({ companyId: x.companyId, name: '', code: '', address: '', phone: '' }));
-      await load();
-    } catch (x) {
-      setError(x instanceof Error ? x.message : 'Error al crear sucursal');
-    }
-  };
-  const saveCompany = async () => {
-    if (!editingCompanyId || !companyEdit) return;
-    try {
-      await api(`/companies/${editingCompanyId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(companyEdit),
-      });
-      setEditingCompanyId(null);
-      setCompanyEdit(null);
-      await load();
-    } catch (x) {
-      setError(x instanceof Error ? x.message : 'Error al actualizar empresa');
-    }
-  };
-  const saveBranch = async () => {
-    if (!editingBranchId || !branchEdit) return;
-    try {
-      await api(`/branches/${editingBranchId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(branchEdit),
-      });
-      setEditingBranchId(null);
-      setBranchEdit(null);
-      await load();
-    } catch (x) {
-      setError(x instanceof Error ? x.message : 'Error al actualizar sucursal');
-    }
-  };
-
+  const companyName = (id: string) => companies.find((c) => c._id === id)?.name ?? '';
   return (
-    <section>
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">Organización</span>
-          <h1>Empresas y sucursales</h1>
-          <p>Administra la estructura multiempresa de JAFORA ERP.</p>
+    <section className="page">
+      <PageHead
+        title={platform ? 'Empresas y sucursales' : 'Empresa y sucursales'}
+        description="Datos fiscales y de contacto, zona horaria para los reportes y puntos de venta."
+        actions={
+          <div className="btn-group">
+            {ws.can('companies.create') && (
+              <button className="btn" onClick={() => setCompanyDrawer('new')}>
+                <Icon name="plus" /> Nueva empresa
+              </button>
+            )}
+            {ws.can('branches.create') && (
+              <button className="btn btn--primary" onClick={() => setBranchDrawer('new')}>
+                <Icon name="plus" /> Nueva sucursal
+              </button>
+            )}
+          </div>
+        }
+      />
+      {error && <Alert tone="error">{error}</Alert>}
+      {ws.can('companies.read') && (
+        <div className="card">
+          <div className="card__head">
+            <h2>{platform ? 'Empresas' : 'Empresa'}</h2>
+          </div>
+          {companies.length ? (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Nombre comercial</th>
+                    <th className="hide-phone">Razón social · RFC</th>
+                    <th className="hide-phone">Contacto</th>
+                    <th className="hide-phone">Zona horaria</th>
+                    <th>Estado</th>
+                    {ws.can('companies.update') && <th className="actions"><span className="sr-only">Acciones</span></th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {companies.map((c) => (
+                    <tr key={c._id}>
+                      <td>
+                        <span className="table__primary">{c.name}</span>
+                        <span className="table__sub">
+                          {branches.filter((b) => companyOf(b) === c._id).length} sucursal(es)
+                        </span>
+                      </td>
+                      <td className="hide-phone">
+                        <span>{c.legalName || <span className="muted">Sin razón social</span>}</span>
+                        <span className="table__sub mono">{c.taxId || 'Sin RFC'}</span>
+                      </td>
+                      <td className="hide-phone">
+                        <span>{c.email || <span className="muted">Sin correo</span>}</span>
+                        <span className="table__sub">{c.phone || ''}</span>
+                      </td>
+                      <td className="hide-phone small">{tzLabel(c.timezone)}</td>
+                      <td>{c.isActive ? <Badge tone="success">Activa</Badge> : <Badge>Inactiva</Badge>}</td>
+                      {ws.can('companies.update') && (
+                        <td className="actions">
+                          <button className="btn btn--ghost btn--sm" onClick={() => setCompanyDrawer(c)} aria-label={'Editar empresa ' + c.name}>
+                            <Icon name="edit" /> <span className="hide-phone">Editar</span>
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty icon="store" title="No hay empresas registradas" />
+          )}
         </div>
-      </div>
-      {error && <p className="form-error">{error}</p>}
-      <div className="organization-grid">
-        {can('companies.create') && (
-          <form className="info-card admin-form" onSubmit={createCompany}>
-            <h2>Nueva empresa</h2>
-            <input
-              placeholder="Nombre comercial"
-              value={company.name}
-              onChange={(e) => setCompany({ ...company, name: e.target.value })}
-              required
-            />
-            <input
-              placeholder="Razón social"
-              value={company.legalName}
-              onChange={(e) => setCompany({ ...company, legalName: e.target.value })}
-            />
-            <input
-              placeholder="RFC / Identificador fiscal"
-              value={company.taxId}
-              onChange={(e) => setCompany({ ...company, taxId: e.target.value })}
-            />
-            <input
-              type="email"
-              placeholder="Correo"
-              value={company.email}
-              onChange={(e) => setCompany({ ...company, email: e.target.value })}
-            />
-            <input
-              placeholder="Teléfono"
-              value={company.phone}
-              onChange={(e) => setCompany({ ...company, phone: e.target.value })}
-            />
-            <button className="primary-button">Crear empresa</button>
-          </form>
-        )}
-        {can('branches.create') && (
-          <form className="info-card admin-form" onSubmit={createBranch}>
-            <h2>Nueva sucursal</h2>
-            <select
-              aria-label="Empresa de la sucursal"
-              value={branch.companyId}
-              onChange={(e) => setBranch({ ...branch, companyId: e.target.value })}
-              required
-            >
-              <option value="">Selecciona empresa</option>
-              {companies
-                .filter((x) => x.isActive)
-                .map((x) => (
+      )}
+      {ws.can('branches.read') && (
+        <div className="card">
+          <div className="card__head">
+            <h2>Sucursales</h2>
+          </div>
+          {branches.length ? (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Sucursal</th>
+                    <th className="hide-phone">Dirección</th>
+                    <th className="hide-phone">Teléfono</th>
+                    <th>Estado</th>
+                    {ws.can('branches.update') && <th className="actions"><span className="sr-only">Acciones</span></th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {branches.map((b) => (
+                    <tr key={b._id}>
+                      <td>
+                        <span className="table__primary">{b.name}</span>
+                        <span className="table__sub">
+                          <span className="mono">{b.code}</span>
+                          {platform && ' · ' + (typeof b.companyId === 'string' ? companyName(b.companyId) : b.companyId.name)}
+                        </span>
+                      </td>
+                      <td className="hide-phone">{b.address || <span className="muted">Sin dirección</span>}</td>
+                      <td className="hide-phone">{b.phone || '—'}</td>
+                      <td>{b.isActive ? <Badge tone="success">Activa</Badge> : <Badge>Inactiva</Badge>}</td>
+                      {ws.can('branches.update') && (
+                        <td className="actions">
+                          <button className="btn btn--ghost btn--sm" onClick={() => setBranchDrawer(b)} aria-label={'Editar sucursal ' + b.name}>
+                            <Icon name="edit" /> <span className="hide-phone">Editar</span>
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty icon="pin" title="No hay sucursales registradas" />
+          )}
+        </div>
+      )}
+      {companyDrawer && <CompanyDrawer company={companyDrawer === 'new' ? null : companyDrawer} onClose={() => setCompanyDrawer(null)} onSaved={saved} />}
+      {branchDrawer && (
+        <BranchDrawer branch={branchDrawer === 'new' ? null : branchDrawer} companies={companies.filter((c) => c.isActive)} onClose={() => setBranchDrawer(null)} onSaved={saved} />
+      )}
+    </section>
+  );
+};
+
+const CompanyDrawer = ({ company, onClose, onSaved }: { company: Company | null; onClose: () => void; onSaved: (m: string) => Promise<void> }) => {
+  const { api } = useAuth();
+  const [form, setForm] = useState<CompanyForm>({
+    name: company?.name ?? '',
+    legalName: company?.legalName ?? '',
+    taxId: company?.taxId ?? '',
+    email: company?.email ?? '',
+    phone: company?.phone ?? '',
+    timezone: company?.timezone || 'America/Mexico_City',
+    isActive: company?.isActive ?? true,
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const set = (k: keyof CompanyForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      const { isActive, ...data } = form;
+      await api(company ? '/companies/' + company._id : '/companies', { method: company ? 'PATCH' : 'POST', body: JSON.stringify(company ? { ...data, isActive } : data) });
+      await onSaved(company ? 'Empresa actualizada' : 'Empresa creada');
+    } catch (x) {
+      setError(errorText(x, 'No fue posible guardar la empresa.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Drawer title={company ? 'Editar empresa' : 'Nueva empresa'} subtitle={company?.name} onClose={onClose}>
+      <form className="stack" aria-label="Empresa" onSubmit={(e) => void submit(e)}>
+        <div className="form-section">
+          <span className="form-section__title">Identificación</span>
+          <Field label="Nombre comercial" required>
+            <input required minLength={2} maxLength={120} value={form.name} onChange={set('name')} placeholder="Ej. Zapatería Paso Bonito" />
+          </Field>
+          <div className="form-grid form-grid--2">
+            <Field label="Razón social">
+              <input maxLength={160} value={form.legalName} onChange={set('legalName')} />
+            </Field>
+            <Field label="RFC">
+              <input maxLength={30} value={form.taxId} onChange={set('taxId')} className="mono" />
+            </Field>
+          </div>
+        </div>
+        <div className="form-section">
+          <span className="form-section__title">Contacto</span>
+          <div className="form-grid form-grid--2">
+            <Field label="Correo">
+              <input type="email" value={form.email} onChange={set('email')} />
+            </Field>
+            <Field label="Teléfono">
+              <input maxLength={30} value={form.phone} onChange={set('phone')} />
+            </Field>
+          </div>
+        </div>
+        <div className="form-section">
+          <span className="form-section__title">Operación</span>
+          <Field label="Zona horaria del negocio" hint="Define a qué día pertenece cada venta en el inicio, reportes y PDF.">
+            <select value={form.timezone} onChange={set('timezone')}>
+              {TIMEZONES.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {company && (
+            <label className="field--check">
+              <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Empresa activa (si se desactiva, no se pueden registrar operaciones)
+            </label>
+          )}
+        </div>
+        {error && <Alert tone="error">{error}</Alert>}
+        <div className="form-actions">
+          <button type="button" className="btn" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="submit" className="btn btn--primary" disabled={saving}>
+            {saving ? 'Guardando…' : company ? 'Guardar cambios' : 'Crear empresa'}
+          </button>
+        </div>
+      </form>
+    </Drawer>
+  );
+};
+
+const BranchDrawer = ({ branch, companies, onClose, onSaved }: { branch: Branch | null; companies: Company[]; onClose: () => void; onSaved: (m: string) => Promise<void> }) => {
+  const { api, user } = useAuth();
+  const [form, setForm] = useState<BranchForm>({
+    companyId: branch ? companyOf(branch) : (companies[0]?._id ?? user?.companyId ?? ''),
+    name: branch?.name ?? '',
+    code: branch?.code ?? '',
+    address: branch?.address ?? '',
+    phone: branch?.phone ?? '',
+    isActive: branch?.isActive ?? true,
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const set = (k: keyof BranchForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      const { companyId, isActive, ...data } = form;
+      await api(branch ? '/branches/' + branch._id : '/branches', {
+        method: branch ? 'PATCH' : 'POST',
+        body: JSON.stringify(branch ? { ...data, isActive } : { ...data, ...(companyId ? { companyId } : {}) }),
+      });
+      await onSaved(branch ? 'Sucursal actualizada' : 'Sucursal creada');
+    } catch (x) {
+      setError(errorText(x, 'No fue posible guardar la sucursal.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Drawer title={branch ? 'Editar sucursal' : 'Nueva sucursal'} subtitle={branch?.name} onClose={onClose}>
+      <form className="stack" aria-label="Sucursal" onSubmit={(e) => void submit(e)}>
+        <div className="form-section">
+          <span className="form-section__title">Sucursal</span>
+          {!branch && companies.length > 1 && (
+            <Field label="Empresa de la sucursal" required>
+              <select required value={form.companyId} onChange={set('companyId')}>
+                <option value="">Selecciona empresa</option>
+                {companies.map((x) => (
                   <option key={x._id} value={x._id}>
                     {x.name}
                   </option>
                 ))}
-            </select>
-            <input
-              placeholder="Nombre de sucursal"
-              value={branch.name}
-              onChange={(e) => setBranch({ ...branch, name: e.target.value })}
-              required
-            />
-            <input
-              placeholder="Código"
-              value={branch.code}
-              onChange={(e) => setBranch({ ...branch, code: e.target.value })}
-              required
-            />
-            <input
-              placeholder="Dirección"
-              value={branch.address}
-              onChange={(e) => setBranch({ ...branch, address: e.target.value })}
-            />
-            <input
-              placeholder="Teléfono"
-              value={branch.phone}
-              onChange={(e) => setBranch({ ...branch, phone: e.target.value })}
-            />
-            <button className="primary-button">Crear sucursal</button>
-          </form>
-        )}
-      </div>
-      <div className="organization-grid">
-        {can('companies.read') && (
-          <div className="info-card">
-            <h2>Empresas</h2>
-            <div className="data-list">
-              {companies.map((x) => (
-                <article key={x._id}>
-                  {editingCompanyId === x._id && companyEdit ? (
-                    <div className="admin-form">
-                      <input
-                        value={companyEdit.name}
-                        onChange={(e) => setCompanyEdit({ ...companyEdit, name: e.target.value })}
-                      />
-                      <input
-                        value={companyEdit.legalName ?? ''}
-                        onChange={(e) =>
-                          setCompanyEdit({ ...companyEdit, legalName: e.target.value })
-                        }
-                      />
-                      <input
-                        value={companyEdit.taxId ?? ''}
-                        onChange={(e) => setCompanyEdit({ ...companyEdit, taxId: e.target.value })}
-                      />
-                      <input
-                        type="email"
-                        value={companyEdit.email ?? ''}
-                        onChange={(e) => setCompanyEdit({ ...companyEdit, email: e.target.value })}
-                      />
-                      <input
-                        value={companyEdit.phone ?? ''}
-                        onChange={(e) => setCompanyEdit({ ...companyEdit, phone: e.target.value })}
-                      />
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={companyEdit.isActive}
-                          onChange={(e) =>
-                            setCompanyEdit({ ...companyEdit, isActive: e.target.checked })
-                          }
-                        />{' '}
-                        Empresa activa
-                      </label>
-                      <div>
-                        <button
-                          className="primary-button"
-                          type="button"
-                          onClick={() => void saveCompany()}
-                        >
-                          Guardar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingCompanyId(null);
-                            setCompanyEdit(null);
-                          }}
-                        >
-                          Cancelar
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <div>
-                        <strong>{x.name}</strong>
-                        <span>
-                          {x.legalName || 'Sin razón social'} · {x.taxId || 'Sin RFC'}
-                        </span>
-                      </div>
-                      <div>
-                        <b>{x.isActive ? 'Activa' : 'Inactiva'}</b>
-                        {can('companies.update') && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingCompanyId(x._id);
-                              setCompanyEdit({
-                                name: x.name,
-                                legalName: x.legalName ?? '',
-                                taxId: x.taxId ?? '',
-                                email: x.email ?? '',
-                                phone: x.phone ?? '',
-                                isActive: x.isActive,
-                              });
-                            }}
-                          >
-                            Editar
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </article>
-              ))}
-              {!companies.length && <p>No hay empresas registradas.</p>}
-            </div>
+              </select>
+            </Field>
+          )}
+          <div className="form-grid form-grid--2">
+            <Field label="Nombre" required>
+              <input required maxLength={120} value={form.name} onChange={set('name')} placeholder="Ej. Centro" />
+            </Field>
+            <Field label="Código" required hint="Corto y único; aparece en tickets.">
+              <input required maxLength={30} value={form.code} onChange={set('code')} className="mono" placeholder="Ej. CENTRO" />
+            </Field>
           </div>
-        )}
-        {can('branches.read') && (
-          <div className="info-card">
-            <h2>Sucursales</h2>
-            <div className="data-list">
-              {branches.map((x) => (
-                <article key={x._id}>
-                  {editingBranchId === x._id && branchEdit ? (
-                    <div className="admin-form">
-                      <input
-                        value={branchEdit.name}
-                        onChange={(e) => setBranchEdit({ ...branchEdit, name: e.target.value })}
-                      />
-                      <input
-                        value={branchEdit.code}
-                        onChange={(e) => setBranchEdit({ ...branchEdit, code: e.target.value })}
-                      />
-                      <input
-                        value={branchEdit.address}
-                        onChange={(e) => setBranchEdit({ ...branchEdit, address: e.target.value })}
-                      />
-                      <input
-                        value={branchEdit.phone}
-                        onChange={(e) => setBranchEdit({ ...branchEdit, phone: e.target.value })}
-                      />
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={branchEdit.isActive}
-                          onChange={(e) =>
-                            setBranchEdit({ ...branchEdit, isActive: e.target.checked })
-                          }
-                        />{' '}
-                        Sucursal activa
-                      </label>
-                      <div>
-                        <button
-                          className="primary-button"
-                          type="button"
-                          onClick={() => void saveBranch()}
-                        >
-                          Guardar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingBranchId(null);
-                            setBranchEdit(null);
-                          }}
-                        >
-                          Cancelar
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <div>
-                        <strong>{x.name}</strong>
-                        <span>
-                          {typeof x.companyId === 'string' ? '' : x.companyId.name} · {x.code}
-                        </span>
-                        <small>{x.address || 'Sin dirección'}</small>
-                      </div>
-                      <div>
-                        <b>{x.isActive ? 'Activa' : 'Inactiva'}</b>
-                        {can('branches.update') && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingBranchId(x._id);
-                              setBranchEdit({
-                                name: x.name,
-                                code: x.code,
-                                address: x.address ?? '',
-                                phone: x.phone ?? '',
-                                isActive: x.isActive,
-                              });
-                            }}
-                          >
-                            Editar
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </article>
-              ))}
-              {!branches.length && <p>No hay sucursales registradas.</p>}
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
+          <Field label="Dirección">
+            <input maxLength={240} value={form.address} onChange={set('address')} />
+          </Field>
+          <Field label="Teléfono">
+            <input maxLength={30} value={form.phone} onChange={set('phone')} />
+          </Field>
+          {branch && (
+            <label className="field--check">
+              <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Sucursal activa
+            </label>
+          )}
+        </div>
+        {error && <Alert tone="error">{error}</Alert>}
+        <div className="form-actions">
+          <button type="button" className="btn" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="submit" className="btn btn--primary" disabled={saving}>
+            {saving ? 'Guardando…' : branch ? 'Guardar cambios' : 'Crear sucursal'}
+          </button>
+        </div>
+      </form>
+    </Drawer>
   );
 };

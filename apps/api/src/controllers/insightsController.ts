@@ -199,14 +199,10 @@ export const overview = wrap(async (req, res) => {
   const scope = await reportScope(req);
   const report = await businessReport(req);
   const netSale = { $subtract: ['$total', { $ifNull: ['$refundedTotal', 0] }] };
-  const day = { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } };
-  const day0 = 86400000;
+  const day = { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: scope.timezone } };
   const previous =
-    scope.from && scope.to
-      ? {
-          from: new Date(scope.from.getTime() - (scope.to.getTime() - scope.from.getTime() + day0)),
-          until: scope.from,
-        }
+    scope.start && scope.until
+      ? { from: new Date(scope.start.getTime() - (scope.until.getTime() - scope.start.getTime())), until: scope.start }
       : null;
   const base = { ...scope.filter } as Record<string, unknown>;
   delete base.createdAt;
@@ -300,6 +296,8 @@ export const overview = wrap(async (req, res) => {
         variants: report.inventory.variants,
         inventoryUnits: report.inventory.inventoryUnits,
         lowStock: report.inventory.lowStock,
+        outOfStock: report.inventory.outOfStock,
+        lowStockVariants: report.inventory.lowStockVariants,
         alerts: report.inventory.alerts.slice(0, 8),
       },
       recentSales: report.sales.slice(0, 8).map((s) => ({

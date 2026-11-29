@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { authenticate, requirePermission, requireAnyPermission } from '../middlewares/auth.js';
 import { validateBody } from '../middlewares/validate.js';
 import * as catalog from '../controllers/catalogController.js';
+import * as images from '../controllers/imageController.js';
+import express from 'express';
 
 export const catalogRouter = Router();
 const money = z
@@ -97,3 +99,11 @@ catalogRouter.patch(
   ),
   catalog.updateVariant,
 );
+// Fotografías del modelo: el cuerpo es el archivo binario; el servidor valida su contenido real.
+const rawImage = (limit: string) => express.raw({ type: () => true, limit });
+catalogRouter.get('/models/:id/images', requireAnyPermission(['products.read', 'products.create', 'products.update']), images.listImages);
+catalogRouter.post('/models/:id/images', requireAnyPermission(['products.create', 'products.update']), rawImage('5mb'), images.uploadImage);
+catalogRouter.post('/images/:imageId/thumbnail', requireAnyPermission(['products.create', 'products.update']), rawImage('600kb'), images.uploadThumbnail);
+catalogRouter.put('/images/:imageId', requirePermission('products.update'), rawImage('5mb'), images.replaceImage);
+catalogRouter.patch('/images/:imageId', requirePermission('products.update'), images.updateImage);
+catalogRouter.delete('/images/:imageId', requirePermission('products.update'), images.deleteImage);

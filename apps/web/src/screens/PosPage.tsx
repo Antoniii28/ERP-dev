@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { Photo } from '../components/PhotoManager';
 import { useWorkspace } from '../auth/WorkspaceContext';
 import {
   Alert,
@@ -73,6 +74,22 @@ const sizeOrder = (a?: string, b?: string) => {
     nb = Number(b);
   return Number.isFinite(na) && Number.isFinite(nb) ? na - nb : String(a).localeCompare(String(b));
 };
+/** Lee todas las páginas de existencias de una sucursal (la API limita a 100 filas por página). */
+export const fetchAllBalances = async <T,>(
+  api: <R>(path: string) => Promise<R>,
+  params: Record<string, string>,
+  maxPages = 30,
+): Promise<{ items: T[]; total: number }> => {
+  const items: T[] = [];
+  let total = 0;
+  for (let page = 1; page <= maxPages; page++) {
+    const data = await api<{ items: T[]; total: number }>('/stock/balances?' + new URLSearchParams({ ...params, page: String(page), limit: '100' }));
+    items.push(...data.items);
+    total = data.total;
+    if (items.length >= total || !data.items.length) break;
+  }
+  return { items, total };
+};
 export const groupByModel = (items: StockItem[]): Group[] => {
   const map = new Map<string, Group>();
   for (const item of items) {
@@ -95,6 +112,7 @@ export const groupByModel = (items: StockItem[]): Group[] => {
         legacy,
       } as Group);
     g.items.push(item);
+    g.imageUrl ??= item.imageUrl ?? null;
     g.stock += Math.max(0, item.quantity);
     g.minPrice = Math.min(g.minPrice, item.price);
     g.maxPrice = Math.max(g.maxPrice, item.price);
@@ -157,11 +175,10 @@ export const PosPage = () => {
     setLoading(true);
     setError('');
     try {
-      const params = new URLSearchParams({ companyId: ws.companyId, branchId: branch, q: query, page: '1', limit: '100' });
-      const data = await api<{ items: StockItem[]; total: number }>('/stock/balances?' + params);
+      const data = await fetchAllBalances<StockItem>(api, { companyId: ws.companyId, branchId: branch, q: query });
       if (current !== generation.current) return;
       setItems(data.items.filter((i) => i.isActive));
-      setTotal(data.total);
+      setTotal(data.items.length >= data.total ? 0 : data.total); // 0 = catálogo completo cargado
     } catch (e) {
       if (current === generation.current) setError(errorText(e, 'No se pudo cargar el catálogo de la sucursal.'));
     } finally {
@@ -415,9 +432,12 @@ export const PosPage = () => {
           <section className="card" aria-label={'Tallas de ' + group.name}>
             <div className="card__head">
               <div className="row" style={{ minWidth: 0 }}>
-                <span className="thumb thumb--lg">
-                  {group.imageUrl ? <img src={group.imageUrl} alt="" /> : <Icon name="shoe" className="icon--lg" />}
-                </span>
+                <Photo
+                  className="thumb thumb--xl"
+                  lazy={false}
+                  alt={group.name + (color ? ' · ' + color : '')}
+                  src={(color && group.items.find((i) => i.color === color && i.imageUrl)?.imageUrl) || group.imageUrl}
+                />
                 <div style={{ minWidth: 0 }}>
                   <h2 className="truncate">{group.name}</h2>
                   <div className="muted small">
@@ -540,9 +560,7 @@ export const PosPage = () => {
                     }
                   }}
                 >
-                  <span className="thumb">
-                    {g.imageUrl ? <img src={g.imageUrl} alt="" /> : <Icon name="shoe" />}
-                  </span>
+                  <Photo src={g.imageUrl} className="thumb thumb--tile" />
                   <span className="model-tile__main">
                     <span className="model-tile__name">{g.name}</span>
                     <span className="model-tile__meta">
@@ -563,8 +581,8 @@ export const PosPage = () => {
                 </button>
               ))}
             </div>
-            {total > 100 && (
-              <p className="muted small">Se muestran los primeros 100 artículos. Escribe para encontrar un modelo específico.</p>
+            {total > 0 && (
+              <p className="muted small">Se muestran {items.length} de {total} artículos. Escribe para encontrar un modelo específico.</p>
             )}
           </>
         ) : (

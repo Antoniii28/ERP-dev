@@ -2,6 +2,8 @@ import type { FootwearModel, FootwearVariant, PagedResult } from '@erp/types';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { fetchAllBalances } from './PosPage';
+import { Photo, PhotoDropzone, PhotoManager, MAX_PHOTOS, preparePhoto, uploadPhoto } from '../components/PhotoManager';
 import { useWorkspace } from '../auth/WorkspaceContext';
 import {
   Alert,
@@ -18,6 +20,7 @@ import {
   errorText,
   money,
   number,
+  pairs as pairsText,
   useDebounced,
   useToast,
 } from '../components/ui';
@@ -119,9 +122,10 @@ export const CatalogPage = () => {
     const branches = ws.branchId ? [ws.branchId] : ws.branches.slice(0, 6).map((b) => b._id);
     Promise.all(
       branches.map((b) =>
-        api<{ items: Array<{ productId: string; variantId?: string; quantity: number; minStock: number; isActive: boolean }> }>(
-          '/stock/balances?' + new URLSearchParams({ companyId: ws.companyId, branchId: b, page: '1', limit: '100' }),
-        ),
+        fetchAllBalances<{ productId: string; variantId?: string; quantity: number; minStock: number; isActive: boolean }>(api, {
+          companyId: ws.companyId,
+          branchId: b,
+        }),
       ),
     )
       .then((pages) => {
@@ -213,7 +217,7 @@ export const CatalogPage = () => {
                     >
                       <td>
                         <div className="row">
-                          <span className="thumb">{m.imageUrls[0] ? <img src={m.imageUrls[0]} alt="" /> : <Icon name="shoe" />}</span>
+                          <Photo src={m.coverUrl ?? m.imageUrls[0]} />
                           <span style={{ minWidth: 0 }}>
                             <span className="table__primary">{m.name}</span>
                             <span className="table__sub truncate">{[m.brand, m.model].filter(Boolean).join(' · ')}</span>
@@ -259,6 +263,12 @@ export const CatalogPage = () => {
             onAddVariant={() => setVariantDrawer('new')}
             onAddCurve={() => setCurveDrawer(true)}
             onEditVariant={(v) => setVariantDrawer(v)}
+            onPhotos={(photos) => {
+              const cover = photos[0]?.thumbUrl ?? null;
+              const patch = (x: Style) => (x._id === selected._id ? { ...x, images: photos, coverUrl: cover } : x);
+              setModels((m) => ({ ...m, items: m.items.map(patch) }));
+              setSelected((x) => (x && x._id === selected._id && x.coverUrl !== cover ? patch(x) : x));
+            }}
           />
         ) : (
           <div className="card hide-phone">
@@ -334,6 +344,7 @@ const ModelDetail = ({
   onAddVariant,
   onAddCurve,
   onEditVariant,
+  onPhotos,
 }: {
   model: Style;
   variants: Variant[];
@@ -347,6 +358,7 @@ const ModelDetail = ({
   onAddVariant: () => void;
   onAddCurve: () => void;
   onEditVariant: (v: Variant) => void;
+  onPhotos: (photos: NonNullable<Style['images']>) => void;
 }) => {
   const [scope, setScope] = useState(branchId);
   useEffect(() => setScope(branchId), [branchId]);
@@ -364,7 +376,7 @@ const ModelDetail = ({
     <section className="card sticky-aside" aria-label={'Detalle de ' + model.name}>
       <div className="card__head">
         <div className="row" style={{ minWidth: 0 }}>
-          <span className="thumb thumb--lg">{model.imageUrls[0] ? <img src={model.imageUrls[0]} alt="" /> : <Icon name="shoe" className="icon--lg" />}</span>
+          <Photo src={model.coverUrl ?? model.imageUrls[0]} className="thumb thumb--lg" lazy={false} />
           <div style={{ minWidth: 0 }}>
             <h2 className="truncate">{model.name}</h2>
             <div className="muted small">
@@ -449,7 +461,7 @@ const ModelDetail = ({
                             <td
                               key={s}
                               className={n <= 0 ? 'cell-out' : n <= min ? 'cell-low' : 'cell-ok'}
-                              title={v.sku + ' · ' + n + ' pares · mínimo ' + v.minStock + (scope ? '' : ' por sucursal')}
+                              title={v.sku + ' · ' + pairsText(n) + ' · mínimo ' + v.minStock + (scope ? '' : ' por sucursal')}
                             >
                               {n}
                             </td>
@@ -474,6 +486,10 @@ const ModelDetail = ({
             Agrega la curva de tallas y colores para empezar a venderlo.
           </Empty>
         )}
+        <div className="stack-sm">
+          <h3>Fotografías</h3>
+          <PhotoManager key={model._id} modelId={model._id} colors={colors} canEdit={canEdit} onChange={onPhotos} />
+        </div>
         <div className="row row--between row--wrap">
           <h3>Variantes (SKU)</h3>
           {canCreate && (
@@ -563,6 +579,27 @@ const StyleForm = ({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  // Fotografías elegidas antes de guardar un modelo nuevo; se suben al crear el modelo.
+  const [pending, setPending] = useState<Array<{ name: string; prepared: Awaited<ReturnType<typeof preparePhoto>> }>>([]);
+  const [photoError, setPhotoError] = useState('');
+  const addPending = async (files: File[]) => {
+    setPhotoError('');
+    const errors: string[] = [];
+    const next = [...pending];
+    for (const file of files) {
+      if (next.length >= MAX_PHOTOS) {
+        errors.push(`Máximo ${MAX_PHOTOS} fotografías por modelo.`);
+        break;
+      }
+      try {
+        next.push({ name: file.name, prepared: await preparePhoto(file) });
+      } catch (e) {
+        errors.push(errorText(e, `No se pudo leer «${file.name}».`));
+      }
+    }
+    setPending(next);
+    if (errors.length) setPhotoError(errors.join(' '));
+  };
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value }));
   const submit = async (e: FormEvent) => {
@@ -581,6 +618,12 @@ const StyleForm = ({
         method: model ? 'PATCH' : 'POST',
         body: JSON.stringify(data),
       });
+      if (!model && pending.length) {
+        const failed: string[] = [];
+        for (const [i, p] of pending.entries())
+          await uploadPhoto(api, saved._id, p.prepared, { primary: i === 0 }).catch(() => failed.push(p.name));
+        if (failed.length) window.alert('El modelo se guardó, pero no se pudieron subir: ' + failed.join(', ') + '. Puedes agregarlas desde el detalle.');
+      }
       await onSaved(saved, !model);
     } catch (err) {
       setError(errorText(err, 'No fue posible guardar el modelo.'));
@@ -631,10 +674,38 @@ const StyleForm = ({
             Descripción
             <textarea maxLength={500} value={form.description} onChange={set('description')} />
           </label>
-          <label className="field">
-            Fotografías (URL HTTPS, una por línea)
-            <textarea value={form.photos} onChange={set('photos')} placeholder="https://…" />
-          </label>
+          <div className="field">
+            <span>Fotografías</span>
+            {model ? (
+              <PhotoManager modelId={model._id} colors={[]} canEdit={ws.can('products.update')} />
+            ) : (
+              <>
+                {pending.length > 0 && (
+                  <ul className="photo-pending" aria-label="Fotografías por subir">
+                    {pending.map((p, i) => (
+                      <li key={p.prepared.preview}>
+                        <img src={p.prepared.preview} alt={'Vista previa: ' + p.name} />
+                        {i === 0 && <span className="photo-card__badge" style={{ top: 4, left: 4 }}>Principal</span>}
+                        <button type="button" className="btn btn--icon btn--sm" aria-label={'Quitar ' + p.name} onClick={() => setPending((list) => list.filter((x) => x !== p))}>
+                          <Icon name="x" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <PhotoDropzone onFiles={(f) => void addPending(f)} disabled={saving} compact={pending.length > 0} />
+                <span className="field__hint">La primera será la principal. Se suben al guardar el modelo.</span>
+              </>
+            )}
+            {photoError && <Alert tone="error">{photoError}</Alert>}
+          </div>
+          <details className="advanced">
+            <summary className="small muted">Fotografías externas por URL (avanzado)</summary>
+            <label className="field">
+              URL HTTPS, una por línea
+              <textarea value={form.photos} onChange={set('photos')} placeholder="https://…" />
+            </label>
+          </details>
           {model && (
             <label className="field--check">
               <input type="checkbox" checked={form.isActive} onChange={set('isActive')} /> Modelo activo

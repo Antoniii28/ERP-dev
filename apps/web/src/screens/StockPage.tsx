@@ -21,6 +21,7 @@ import {
   useToast,
 } from '../components/ui';
 import type { StockItem } from './PosPage';
+import { Photo } from '../components/PhotoManager';
 
 type Movement = {
   _id: string;
@@ -224,8 +225,13 @@ export const StockPage = () => {
                       return (
                         <tr key={r.variantId ?? r.productId}>
                           <td>
-                            <span className="table__primary">{r.productName ?? r.label}</span>
-                            {r.brand && <span className="table__sub">{r.brand}</span>}
+                            <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+                              <Photo src={r.imageUrl} className="thumb thumb--sm" />
+                              <span style={{ minWidth: 0 }}>
+                                <span className="table__primary">{r.productName ?? r.label}</span>
+                                {r.brand && <span className="table__sub">{r.brand}</span>}
+                              </span>
+                            </div>
                           </td>
                           <td>{r.size ?? '—'}</td>
                           <td>{r.color ?? '—'}</td>
