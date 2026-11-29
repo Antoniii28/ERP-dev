@@ -58,7 +58,7 @@ const step = async (name: string, fn: () => Promise<void>) => {
     await fn();
   } catch (e) {
     // Las notas van a las evidencias: se quita la ruta personal del equipo.
-    const note = (e instanceof Error ? e.message : String(e)).replace(/([\/]Users[\/])[^\/]+/gi, '$1<usuario>');
+    const note = (e instanceof Error ? e.message : String(e)).replace(/([\\/]Users[\\/])[^\\/]+/gi, '$1<usuario>');
     log.push({ step: name, ok: false, note });
     console.warn('ANDROID PASO CON ERROR', name, e instanceof Error ? e.message : e);
   }
