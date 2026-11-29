@@ -162,11 +162,17 @@ const ModelSheet = ({ productId, onClose }: { productId: string; onClose: () => 
           {!data && !error ? <Loading /> : null}
           {data ? (
             <View style={{ marginBottom: 14 }}>
-              <Photo
-                size="fill"
-                uri={(photos.find((p) => p.colorKey && p.colorKey === color.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleUpperCase('es-MX')) ?? photos[0])?.url}
-                label={'Fotografía de ' + data.product.name + (color ? ', color ' + color : '')}
-              />
+              {(() => {
+                const key = color.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleUpperCase('es-MX');
+                const exact = photos.find((p) => p.colorKey && p.colorKey === key);
+                const shown = exact ?? photos.find((p) => !p.colorKey) ?? photos[0];
+                return (
+                  <>
+                    <Photo size="fill" uri={shown?.url} label={'Fotografía de ' + data.product.name + (color ? ', color ' + color : '')} />
+                    {color && shown && !exact && shown.color ? <Muted style={{ marginTop: 4, color: c.warning }}>Foto de otro color: {shown.color}</Muted> : null}
+                  </>
+                );
+              })()}
             </View>
           ) : null}
           {data && !active.length ? <Empty title="Este modelo aún no tiene tallas activas" /> : null}

@@ -18,7 +18,7 @@ import {
   money,
   number,
   pairs,
-  type IconName,
+  type IconName, plural
 } from '../components/ui';
 import { BarList, ColumnChart } from '../components/ui/Charts';
 
@@ -167,7 +167,7 @@ export const ReportsPage = () => {
     const out = [];
     for (let d = new Date(applied.get('from') + 'T00:00:00Z'); iso(d) <= applied.get('to')!; d.setUTCDate(d.getUTCDate() + 1)) {
       const key = iso(d);
-      out.push({ key, label: new Date(key + 'T12:00:00Z').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' }), value: map.get(key)?.sales ?? 0, detail: (map.get(key)?.count ?? 0) + ' ventas' });
+      out.push({ key, label: new Date(key + 'T12:00:00Z').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' }), value: map.get(key)?.sales ?? 0, detail: plural(map.get(key)?.count ?? 0, 'venta') });
     }
     return out.length <= 92 ? out : [];
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -320,7 +320,7 @@ export const ReportsPage = () => {
                       {data.topProducts.length ? <BarList rows={data.topProducts.slice(0, 8).map((p) => ({ key: p.sku, label: p.label, value: p.total, sub: pairs(p.quantity) }))} format={money} /> : <Empty compact icon="shoe" title="Sin ventas en el periodo" />}
                     </Card>
                     <Card title="Ventas por sucursal">
-                      <BarList rows={data.byBranch.map((b) => ({ key: b.branchId, label: b.name, value: b.salesTotal, sub: b.sales + ' tickets' }))} format={money} />
+                      <BarList rows={data.byBranch.map((b) => ({ key: b.branchId, label: b.name, value: b.salesTotal, sub: plural(b.sales, 'ticket') }))} format={money} />
                     </Card>
                   </div>
                   <DocTable title="Tickets del periodo" docs={data.sales} limit={data.limits.recentSales} kind="sale" />

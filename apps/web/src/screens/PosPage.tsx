@@ -17,7 +17,7 @@ import {
   folio,
   money,
   useDebounced,
-  useToast,
+  useToast, plural
 } from '../components/ui';
 
 export type StockItem = {
@@ -31,6 +31,8 @@ export type StockItem = {
   model?: string;
   category?: string;
   imageUrl?: string | null;
+  /** Si la foto mostrada es de otro color (no existe foto del color de la variante). */
+  imageOtherColor?: string | null;
   size?: string;
   sizeSystem?: string;
   color?: string;
@@ -432,12 +434,15 @@ export const PosPage = () => {
           <section className="card" aria-label={'Tallas de ' + group.name}>
             <div className="card__head">
               <div className="row" style={{ minWidth: 0 }}>
-                <Photo
-                  className="thumb thumb--xl"
-                  lazy={false}
-                  alt={group.name + (color ? ' · ' + color : '')}
-                  src={(color && group.items.find((i) => i.color === color && i.imageUrl)?.imageUrl) || group.imageUrl}
-                />
+                {(() => {
+                  const shown = color ? group.items.find((i) => i.color === color && i.imageUrl) : undefined;
+                  return (
+                    <div className="photo-with-note">
+                      <Photo className="thumb thumb--xl" lazy={false} alt={group.name + (color ? ' · ' + color : '')} src={shown?.imageUrl ?? group.imageUrl} />
+                      {shown?.imageOtherColor && <span className="photo-note">Foto de otro color: {shown.imageOtherColor}</span>}
+                    </div>
+                  );
+                })()}
                 <div style={{ minWidth: 0 }}>
                   <h2 className="truncate">{group.name}</h2>
                   <div className="muted small">
@@ -564,7 +569,7 @@ export const PosPage = () => {
                   <span className="model-tile__main">
                     <span className="model-tile__name">{g.name}</span>
                     <span className="model-tile__meta">
-                      {g.legacy ? g.items[0]!.sku : [g.brand, g.category].filter(Boolean).join(' · ') || g.items.length + ' variantes'}
+                      {g.legacy ? g.items[0]!.sku : [g.brand, g.category].filter(Boolean).join(' · ') || plural(g.items.length, 'variante')}
                     </span>
                     <span className="model-tile__foot">
                       <span className="strong">{money(g.minPrice)}</span>

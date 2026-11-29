@@ -8,7 +8,7 @@ import { ProductVariantModel } from '../models/ProductVariant.js';
 import { InventoryModel } from '../models/Inventory.js';
 import { VariantStockModel } from '../models/VariantStock.js';
 import { BranchModel } from '../models/Branch.js';
-import { photosFor, thumbFor } from './imageController.js';
+import { photoFor, photosFor } from './imageController.js';
 import { executeOperation } from '../services/operationService.js';
 import { writeAudit } from '../services/auditService.js';
 import {
@@ -238,7 +238,10 @@ export const balances = async (req: AuthRequest, res: Response, next: NextFuncti
         brand: parent?.brand ?? '',
         model: parent?.model ?? '',
         category: parent?.category ?? '',
-        imageUrl: thumbFor(photos.get(String(variant.productId)), variant.color) ?? variant.imageUrl ?? parent?.imageUrls?.[0] ?? null,
+        ...(() => {
+          const photo = photoFor(photos.get(String(variant.productId)), variant.color);
+          return { imageUrl: photo?.url ?? variant.imageUrl ?? parent?.imageUrls?.[0] ?? null, imageOtherColor: photo?.otherColor ?? null };
+        })(),
         sizeSystem: variant.sizeSystem,
         size: variant.size,
         color: variant.color,

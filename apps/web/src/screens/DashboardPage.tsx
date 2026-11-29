@@ -17,7 +17,7 @@ import {
   money,
   number,
   pairs,
-  type IconName,
+  type IconName, plural
 } from '../components/ui';
 import { BarList, ColumnChart } from '../components/ui/Charts';
 
@@ -573,7 +573,7 @@ export const DashboardPage = () => {
                     key: b.branchId,
                     label: b.name,
                     value: b.salesTotal,
-                    sub: b.sales + ' tickets',
+                    sub: plural(b.sales, 'ticket'),
                   }))}
                   format={money}
                 />

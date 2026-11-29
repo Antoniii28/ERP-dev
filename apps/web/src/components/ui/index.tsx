@@ -38,6 +38,8 @@ export const dateShort = (v: string | Date) =>
 export const folio = (id: string) => id.slice(-6).toUpperCase();
 /** «1 par» / «n pares» con formato numérico es-MX. */
 export const pairs = (n: number) => int.format(n) + (n === 1 ? ' par' : ' pares');
+/** Conteo con singular/plural: plural(1, 'venta') → «1 venta», plural(3, 'venta') → «3 ventas». */
+export const plural = (n: number, one: string, many = one + 's') => int.format(n) + ' ' + (n === 1 ? one : many);
 export const errorText = (e: unknown, fallback: string) => {
   const status = (e as { status?: number })?.status;
   if (status === 403) return 'No tienes permiso para realizar esta acción.';

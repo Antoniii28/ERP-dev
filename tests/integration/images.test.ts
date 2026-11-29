@@ -263,6 +263,29 @@ describe('fotografías de calzado', () => {
     expect(path(rows.find((r) => r.color === 'Negro')!.imageUrl)).toBe(path(main.thumbUrl));
   });
 
+  it('para un color sin foto usa una foto general; si solo hay de otro color, lo indica', async () => {
+    const a = await tenant();
+    const branch = await Branch.create({ companyId: a.company._id, name: 'Centro', code: 'CEN' });
+    const m = await shoe(a);
+    for (const color of ['Negro', 'Blanco'])
+      await request(app)
+        .post('/api/v1/catalog/variants')
+        .set(headers(a.token))
+        .send({ companyId: a.companyId, productId: m._id, sku: 'FB-25-' + color.toUpperCase(), sizeSystem: 'MX', size: '25', color, price: 899, cost: 400, minStock: 1 })
+        .expect(201);
+    const rows = async () =>
+      (await request(app).get('/api/v1/stock/balances').query({ companyId: a.companyId, branchId: String(branch._id) }).set(headers(a.token))).body.data.items as Array<{ color: string; imageUrl: string | null; imageOtherColor: string | null }>;
+    await upload(a, m._id, png(), 'image/png', '?color=Negro');
+    let white = (await rows()).find((r) => r.color === 'Blanco')!;
+    expect(white.imageUrl).toMatch(/^\/api\/v1\/media\//);
+    expect(white.imageOtherColor).toBe('Negro');
+    const generic = (await upload(a, m._id, png(90, 90))).body.data;
+    white = (await rows()).find((r) => r.color === 'Blanco')!;
+    expect(white.imageUrl!.split('?')[0]).toBe(generic.thumbUrl.split('?')[0]);
+    expect(white.imageOtherColor).toBeNull();
+    expect((await rows()).find((r) => r.color === 'Negro')!.imageOtherColor).toBeNull();
+  });
+
   it('limita a 12 fotografías por modelo', async () => {
     const a = await tenant();
     const m = await shoe(a);

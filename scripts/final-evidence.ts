@@ -22,7 +22,9 @@ const counters = new Map<string, number>();
 const ensure = (d: string) => mkdirSync(join(ROOT, d), { recursive: true });
 const shot = async (page: Page, dir: string, name: string, description: string, role: string, full: boolean | 'auto' = 'auto') => {
   ensure(dir);
-  const n = (counters.get(dir) ?? 0) + 1;
+  // Continúa la numeración existente de la carpeta (modo ONLY): nunca se reutiliza un número.
+  const existing = readdirSync(join(ROOT, dir)).filter((f) => /^\d{2}-.*\.png$/.test(f) && !f.endsWith('-completa.png')).length;
+  const n = Math.max(counters.get(dir) ?? 0, existing) + 1;
   counters.set(dir, n);
   const vp = page.viewportSize()!;
   const base = String(n).padStart(2, '0') + '-' + name;
@@ -35,7 +37,9 @@ const shot = async (page: Page, dir: string, name: string, description: string, 
     index.push({ file: dir + '/' + base + '-completa.png', module: dir, role, viewport: vp.width + 'x' + tall, description: description + ' (página completa)', kind: 'completa' });
   }
 };
+const only = process.env.ONLY?.split(',');
 const step = async (name: string, page: Page | null, fn: () => Promise<void>) => {
+  if (only && !only.some((o) => name.startsWith(o))) return;
   try {
     await fn();
   } catch (e) {
@@ -106,7 +110,7 @@ await step('login', null, async () => {
 });
 
 // ===== 02 Inicio por rol =====
-for (const role of ['Administrador', 'Vendedor', 'Encargado de inventario', 'Consulta']) {
+for (const role of only ? [] : ['Administrador', 'Vendedor', 'Encargado de inventario', 'Consulta']) {
   await step('dashboard-' + role, null, async () => {
     const { context, page } = await login(browser, account(role));
     await page.waitForTimeout(1200);
@@ -131,9 +135,9 @@ await step('registro-con-fotos', a, async () => {
   await f.getByLabel('Categoría', { exact: true }).fill('Tenis casuales');
   await f.getByLabel('Código de modelo', { exact: true }).fill('EV-' + stamp);
   await shot(a, '03-fotografias', 'registro-modelo-zona-de-carga', 'Registro de modelo: zona para arrastrar o elegir archivos del equipo.', R, false);
-  await f.getByLabel('Elegir fotografías del calzado').setInputFiles([file('sneaker-blanco', 'tenis-blanco.jpg'), file('sneaker-negro', 'tenis-negro.jpg'), { name: 'documento.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('no es imagen'.padEnd(300, '.')) }]);
+  await f.getByLabel('Elegir fotografías del calzado').setInputFiles([file('sneaker-blanco', 'tenis-blanco.jpg'), file('sneaker-negro', 'tenis-negro.jpg'), file('sneaker-gris', 'tenis-extra.jpg'), { name: 'documento.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('no es imagen'.padEnd(300, '.')) }]);
   await f.getByRole('img', { name: /^Vista previa:/ }).first().waitFor();
-  await shot(a, '03-fotografias', 'vista-previa-y-rechazo', 'Vista previa de 2 fotografías seleccionadas; archivo falso «documento.jpg» rechazado.', R, false);
+  await shot(a, '03-fotografias', 'vista-previa-y-rechazo', 'Vista previa de 3 fotografías seleccionadas; archivo falso «documento.jpg» rechazado.', R, false);
   await f.getByRole('button', { name: 'Guardar modelo', exact: true }).click();
   const c = a.getByRole('form', { name: 'Curva de tallas' });
   await c.waitFor();
@@ -148,13 +152,13 @@ await step('registro-con-fotos', a, async () => {
   await a.getByText(/variantes creadas/).waitFor({ timeout: 20000 });
   await settle(a);
   const photos = a.getByRole('group', { name: 'Fotografías del modelo' });
-  await photos.getByRole('img', { name: /^Fotografía 2/ }).waitFor();
+  await photos.getByRole('img', { name: /^Fotografía 3/ }).waitFor();
   await photos.getByLabel('Color de la fotografía 1').selectOption('Blanco');
   await a.getByText('Color asignado').first().waitFor();
   await photos.getByLabel('Color de la fotografía 2').selectOption('Negro');
   await settle(a);
-  await shot(a, '03-fotografias', 'modelo-guardado-fotos-por-color', 'Modelo guardado: fotografía principal y una por color; matriz talla × color.', R);
-  functional.push({ id: 'E1', scenario: 'Registro de producto con fotografías desde archivos', result: 'PASS', detail: `${modelName}: 2 fotos subidas con el selector de archivos, 1 archivo falso rechazado, 8 SKU, color asignado a cada foto.` });
+  await shot(a, '03-fotografias', 'modelo-guardado-fotos-por-color', 'Modelo guardado: foto 1 = Blanco (principal), foto 2 = Negro, foto 3 sin color; matriz talla × color.', R);
+  functional.push({ id: 'E1', scenario: 'Registro de producto con fotografías desde archivos', result: 'PASS', detail: `${modelName}: 3 fotos subidas con el selector de archivos, 1 archivo falso rechazado, 8 SKU, color Blanco/Negro asignado.` });
   // Persistencia
   await a.reload();
   await settle(a);
@@ -162,24 +166,26 @@ await step('registro-con-fotos', a, async () => {
   await settle(a);
   await a.getByRole('row').filter({ hasText: modelName }).click();
   await settle(a);
-  const loaded = await a.getByRole('group', { name: 'Fotografías del modelo' }).locator('img').evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0) && imgs.length === 2);
+  const loaded = await a.getByRole('group', { name: 'Fotografías del modelo' }).locator('img').evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0) && imgs.length === 3);
   await shot(a, '03-fotografias', 'persistencia-tras-recargar', 'Tras recargar la página, las fotografías se sirven desde el backend.', R, false);
-  functional.push({ id: 'E1-P', scenario: 'Persistencia tras recargar', result: loaded ? 'PASS' : 'FAIL', detail: 'Las 2 fotografías cargan desde URL firmada tras recargar.' });
+  functional.push({ id: 'E1-P', scenario: 'Persistencia tras recargar', result: loaded ? 'PASS' : 'FAIL', detail: 'Las 3 fotografías cargan desde URL firmada tras recargar.' });
   // Principal, reemplazo y eliminación
-  await a.getByRole('button', { name: 'Usar fotografía 2 como principal' }).click();
-  await a.getByText('Fotografía principal actualizada').first().waitFor();
   const chooser = a.waitForEvent('filechooser');
-  await a.getByRole('button', { name: 'Reemplazar fotografía 2' }).click();
+  await a.getByRole('button', { name: 'Reemplazar fotografía 3' }).click();
   await (await chooser).setFiles(asset('canvas-rojo'));
   await a.getByText('Fotografía reemplazada').first().waitFor();
   await settle(a);
-  await shot(a, '03-fotografias', 'principal-y-reemplazo', 'Fotografía 1 marcada como principal y fotografía 2 reemplazada (se conserva su color).', R, false);
-  await a.getByRole('button', { name: 'Eliminar fotografía 2' }).click();
-  await shot(a, '03-fotografias', 'confirmar-eliminacion', 'Confirmación: se elimina solo la fotografía; modelo y tallas no cambian.', R, false);
+  await shot(a, '03-fotografias', 'reemplazo', 'La foto 3 (sin color) se reemplazó por otro archivo; conserva su posición.', R, false);
+  await a.getByRole('button', { name: 'Usar fotografía 2 como principal' }).click();
+  await a.getByText('Fotografía principal actualizada').first().waitFor();
+  await settle(a);
+  await shot(a, '03-fotografias', 'cambio-de-principal', 'La foto Negro pasa a principal y se muestra primero (la lista se reordena).', R, false);
+  await a.getByRole('button', { name: 'Eliminar fotografía 3' }).click();
+  await shot(a, '03-fotografias', 'confirmar-eliminacion', 'Confirmación al eliminar la foto 3 (sin color): modelo, tallas y existencias no cambian.', R, false);
   await a.getByRole('dialog', { name: '¿Eliminar fotografía?' }).getByRole('button', { name: 'Eliminar fotografía' }).click();
   await a.getByText('Fotografía eliminada').first().waitFor();
   const variants = (await api(tk, `/catalog/variants?companyId=${session.companyId}&q=EV-${stamp}&limit=50`)) as { total: number };
-  functional.push({ id: 'E1-G', scenario: 'Principal, reemplazo y eliminación', result: variants.total === 8 ? 'PASS' : 'FAIL', detail: `Tras eliminar 1 foto el modelo conserva ${variants.total} variantes.` });
+  functional.push({ id: 'E1-G', scenario: 'Principal, reemplazo y eliminación', result: variants.total === 8 ? 'PASS' : 'FAIL', detail: `Reemplazo, cambio de principal y eliminación de 1 foto; el modelo conserva ${variants.total} variantes y las fotos Blanco y Negro.` });
   // Existencias para poder venderlo
   await go(a, '/stock');
   await a.getByLabel('Buscar SKU, código, modelo, talla o color').fill('EV-' + stamp + '-25-BLA');
@@ -204,7 +210,10 @@ await step('venta', a, async () => {
   await a.waitForTimeout(900);
   await a.locator('.model-tile').first().click();
   await a.getByRole('button', { name: /^Blanco/ }).click();
-  await shot(a, '04-punto-de-venta', 'color-y-talla-con-foto', 'Selección de color con su fotografía y tallas con existencias.', R, false);
+  await shot(a, '04-punto-de-venta', 'color-blanco-con-su-foto', 'Color Blanco seleccionado: se muestra su propia fotografía y las tallas con existencias.', R, false);
+  await a.getByRole('button', { name: /^Negro/ }).click();
+  await shot(a, '04-punto-de-venta', 'color-negro-con-su-foto', 'Al cambiar a Negro cambia la fotografía.', R, false);
+  await a.getByRole('button', { name: /^Blanco/ }).click();
   const before = await qty(tk, centroId, 'EV-' + stamp + '-25-BLA');
   await a.getByRole('button', { name: 'Agregar EV-' + stamp + '-25-BLA', exact: true }).click();
   await a.locator('#pos-customer').selectOption({ label: 'María Ejemplo DEMO' });
@@ -247,20 +256,33 @@ await step('modulos', a, async () => {
 
 // ===== 08 Abastecimiento: recibir orden pendiente =====
 await step('abastecimiento', a, async () => {
-  await go(a, '/purchases');
-  const row = a.getByText('Reposición de temporada escolar').first();
-  await row.click();
+  await go(a, '/purchase-orders');
+  await shot(a, '08-compras', 'ordenes-por-recibir', 'Órdenes por recibir (pendiente «Reposición de temporada escolar»).', R, false);
+  const row = a.getByRole('row').filter({ hasText: 'Centro' }).filter({ has: a.getByRole('button', { name: /^Recibir [a-f0-9]{24}$/ }) }).first();
+  const button = row.getByRole('button', { name: /^Recibir [a-f0-9]{24}$/ });
+  const orderId = (await button.getAttribute('aria-label'))!.replace('Recibir ', '');
+  await button.click();
+  const inputs = a.getByLabel(/^Recibir PB-17-/);
+  await inputs.first().waitFor();
+  const skus: string[] = [];
+  for (const input of await inputs.all()) {
+    skus.push((await input.getAttribute('aria-label'))!.replace('Recibir ', ''));
+    await input.fill(String(await input.getAttribute('max')));
+  }
+  const before = await Promise.all(skus.map((sku) => qty(tk, centroId, sku)));
+  await a.getByLabel('Motivo o referencia de entrega', { exact: true }).fill('Evidencia: entrega completa del proveedor');
+  await shot(a, '08-compras', 'recepcion-formulario', `Recepción de la orden #${orderId.slice(-6).toUpperCase()}: cantidades por SKU y motivo.`, R, false);
+  await a.getByRole('button', { name: 'Confirmar recepción', exact: true }).click();
+  await a.getByText('Recepción registrada en inventario, compras y finanzas.', { exact: true }).waitFor();
   await settle(a);
-  await shot(a, '08-compras', 'orden-pendiente-detalle', 'Orden pendiente «Reposición de temporada escolar».', R, false);
-  const receive = a.getByRole('button', { name: /^Recibir/ }).first();
-  await receive.click();
-  await settle(a);
-  await shot(a, '08-compras', 'recepcion-formulario', 'Recepción de mercancía.', R, false);
-  const confirm = a.getByRole('button', { name: /^(Registrar|Confirmar) recepción/ }).first();
-  await confirm.click();
-  await settle(a);
-  await shot(a, '08-compras', 'recepcion-registrada', 'Orden recibida: existencias actualizadas.', R, false);
-  functional.push({ id: 'E3', scenario: 'Abastecimiento: recibir orden', result: 'PASS', detail: 'Orden pendiente recibida desde la interfaz.' });
+  await shot(a, '08-compras', 'recepcion-registrada', 'Recepción registrada en inventario, compras y finanzas.', R, false);
+  const after = await Promise.all(skus.map((sku) => qty(tk, centroId, sku)));
+  const ok = skus.every((_, i) => (after[i] ?? 0) - (before[i] ?? 0) === 6);
+  await go(a, '/stock');
+  await a.getByLabel('Buscar SKU, código, modelo, talla o color').fill('PB-17');
+  await a.waitForTimeout(900);
+  await shot(a, '06-inventario', 'existencias-tras-recepcion', 'Existencias de Escolar Aula tras recibir la orden.', R, false);
+  functional.push({ id: 'E3', scenario: 'Abastecimiento: alerta → orden → recepción → existencias', result: ok ? 'PASS' : 'FAIL', detail: skus.map((sku, i) => `${sku}: ${before[i]} → ${after[i]}`).join('; ') });
 });
 
 // ===== 11 Reportes y PDF =====
@@ -356,8 +378,14 @@ for (const [w, h] of [[1920, 1080], [1366, 768], [768, 1024], [390, 844], [360, 
 await browser.close();
 ensure('00-resumen');
 ensure('17-pruebas-funcionales');
-writeFileSync(join(ROOT, '00-resumen', 'index.json'), JSON.stringify(index, null, 2));
-writeFileSync(join(ROOT, '17-pruebas-funcionales', 'escenarios.json'), JSON.stringify(functional, null, 2));
-writeFileSync(join(ROOT, '18-hallazgos-ejecucion.json'), JSON.stringify(findings, null, 2));
+// En modo ONLY se agregan los resultados a los existentes (no se sobrescriben).
+const merge = <T,>(file: string, items: T[]) => {
+  const path = join(ROOT, file);
+  const prev = only && existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as T[]) : [];
+  writeFileSync(path, JSON.stringify([...prev, ...items], null, 2));
+};
+merge('00-resumen/index.json', index);
+merge('17-pruebas-funcionales/escenarios.json', functional);
+merge('18-hallazgos-ejecucion.json', findings);
 console.warn(`Capturas: ${index.length} · escenarios: ${functional.length} (${functional.filter((f) => f.result === 'FAIL').length} FAIL) · pasos con error: ${findings.length}`);
 if (!existsSync(ROOT)) process.exit(1);

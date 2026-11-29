@@ -74,13 +74,18 @@ export const photosFor = async (companyId: string, productIds: Array<string | Ty
   }
   return map;
 };
-/** Mejor miniatura para una variante: la del color si existe; si no, la principal del modelo. */
-export const thumbFor = (photos: ReturnType<typeof present>[] | undefined, color?: string | null) => {
+/**
+ * Mejor fotografía para una variante: la de su color; si no hay, una foto general (sin color);
+ * si solo existen fotos de otros colores, la principal, indicando de qué color es (para no confundir al vendedor).
+ */
+export const photoFor = (photos: ReturnType<typeof present>[] | undefined, color?: string | null) => {
   if (!photos?.length) return null;
   const key = colorKeyOf(color);
-  const match = key ? photos.find((p) => p.colorKey === key) : undefined;
-  return (match ?? photos[0]!).thumbUrl;
+  const exact = key ? photos.find((p) => p.colorKey === key) : undefined;
+  const chosen = exact ?? photos.find((p) => !p.colorKey) ?? photos[0]!;
+  return { url: chosen.thumbUrl, otherColor: !exact && chosen.colorKey && key ? chosen.color : null };
 };
+export const thumbFor = (photos: ReturnType<typeof present>[] | undefined, color?: string | null) => photoFor(photos, color)?.url ?? null;
 
 const loadModel = async (req: AuthRequest, productId: unknown) => {
   const companyId = scopedCompanyId(req, req.query.companyId);
