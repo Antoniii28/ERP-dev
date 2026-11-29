@@ -91,6 +91,8 @@ const permissions = [
   'finance.create',
   'reports.read',
   'crm.read',
+  'crm.create',
+  'crm.update',
 ];
 const roles = await RoleModel.create([
   { companyId: company._id, name: 'Administrador de zapatería DEMO', permissions },
@@ -266,6 +268,14 @@ for (const [i, amount] of [4800, 1200, 350].entries()) {
   });
   await backdate('financeentries', entry._id, new Date(Date.now() - (20 - i * 8) * day));
 }
+for (const [i, subject] of ['Avisar llegada de Bota Sierra talla 27', 'Confirmar apartado de Flat Luna talla 24'].entries())
+  await post('/crm/interactions', {
+    customerId: String(customers[i + 1]!._id),
+    type: i ? 'call' : 'follow_up',
+    subject,
+    status: 'open',
+    nextActionAt: new Date(Date.now() + (i ? -1 : 2) * day).toISOString(),
+  });
 const order = await post('/purchase-orders', {
   branchId: String(branches[1]!._id),
   supplierId: String(supplier._id),

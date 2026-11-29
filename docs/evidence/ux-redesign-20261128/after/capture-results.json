@@ -1,0 +1,338 @@
+[
+  {
+    "route": "/dashboard",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 1320,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Hola, Administración",
+    "errors": []
+  },
+  {
+    "route": "/pos",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 768,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Vender",
+    "errors": []
+  },
+  {
+    "route": "/sales",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 1334,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Ventas",
+    "errors": []
+  },
+  {
+    "route": "/catalog",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 859,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Calzado",
+    "errors": []
+  },
+  {
+    "route": "/stock",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 1796,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Existencias",
+    "errors": []
+  },
+  {
+    "route": "/purchases",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 768,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Compras",
+    "errors": []
+  },
+  {
+    "route": "/purchase-orders",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 768,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Compras",
+    "errors": []
+  },
+  {
+    "route": "/customers",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 768,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Clientes",
+    "errors": []
+  },
+  {
+    "route": "/suppliers",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 768,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Proveedores",
+    "errors": []
+  },
+  {
+    "route": "/finance",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 2030,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Finanzas",
+    "errors": []
+  },
+  {
+    "route": "/reports",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 1393,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Reportes",
+    "errors": []
+  },
+  {
+    "route": "/crm",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 768,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Relación con clientes",
+    "errors": []
+  },
+  {
+    "route": "/organizations",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 768,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Empresas y sucursales",
+    "errors": []
+  },
+  {
+    "route": "/users",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 810,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Usuarios",
+    "errors": []
+  },
+  {
+    "route": "/roles",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 768,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Roles y permisos",
+    "errors": []
+  },
+  {
+    "route": "/dashboard",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 2557,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Hola, Administración",
+    "errors": []
+  },
+  {
+    "route": "/pos",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 844,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Vender",
+    "errors": []
+  },
+  {
+    "route": "/sales",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 1726,
+    "overflowX": false,
+    "wide": [
+      "TABLE.table",
+      "THEAD.",
+      "TR."
+    ],
+    "h1": "Ventas",
+    "errors": []
+  },
+  {
+    "route": "/catalog",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 917,
+    "overflowX": false,
+    "wide": [
+      "TABLE.table",
+      "THEAD.",
+      "TR."
+    ],
+    "h1": "Calzado",
+    "errors": []
+  },
+  {
+    "route": "/stock",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 3345,
+    "overflowX": false,
+    "wide": [
+      "TABLE.table",
+      "THEAD.",
+      "TR."
+    ],
+    "h1": "Existencias",
+    "errors": []
+  },
+  {
+    "route": "/purchases",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 844,
+    "overflowX": false,
+    "wide": [
+      "TABLE.table",
+      "THEAD.",
+      "TR."
+    ],
+    "h1": "Compras",
+    "errors": []
+  },
+  {
+    "route": "/purchase-orders",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 844,
+    "overflowX": false,
+    "wide": [
+      "TABLE.table",
+      "THEAD.",
+      "TR."
+    ],
+    "h1": "Compras",
+    "errors": []
+  },
+  {
+    "route": "/customers",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 844,
+    "overflowX": false,
+    "wide": [
+      "TABLE.table",
+      "THEAD.",
+      "TR."
+    ],
+    "h1": "Clientes",
+    "errors": []
+  },
+  {
+    "route": "/suppliers",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 844,
+    "overflowX": false,
+    "wide": [
+      "TABLE.table",
+      "THEAD.",
+      "TR."
+    ],
+    "h1": "Proveedores",
+    "errors": []
+  },
+  {
+    "route": "/finance",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 2806,
+    "overflowX": false,
+    "wide": [
+      "TABLE.table",
+      "THEAD.",
+      "TR."
+    ],
+    "h1": "Finanzas",
+    "errors": []
+  },
+  {
+    "route": "/reports",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 1872,
+    "overflowX": false,
+    "wide": [
+      "BUTTON.list__item",
+      "SPAN.list__main",
+      "SPAN.list__title"
+    ],
+    "h1": "Reportes",
+    "errors": []
+  },
+  {
+    "route": "/crm",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 844,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Relación con clientes",
+    "errors": []
+  },
+  {
+    "route": "/organizations",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 921,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Empresas y sucursales",
+    "errors": []
+  },
+  {
+    "route": "/users",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 1155,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Usuarios",
+    "errors": []
+  },
+  {
+    "route": "/roles",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 1137,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Roles y permisos",
+    "errors": []
+  }
+]
