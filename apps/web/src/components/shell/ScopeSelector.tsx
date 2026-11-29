@@ -13,7 +13,7 @@ export const ScopeSelector = ({ className = 'top__context' }: { className?: stri
           aria-label="Empresa de trabajo"
           value={ws.companyId}
           onChange={(e) => ws.setCompanyId(e.target.value)}
-          style={{ border: 0, height: 28, background: 'transparent', width: 'auto', maxWidth: 140, paddingLeft: 2 }}
+          style={{ border: 0, height: 28, background: 'transparent', width: 'auto', maxWidth: 220, paddingLeft: 2 }}
         >
           {ws.companies.map((c) => (
             <option key={c._id} value={c._id}>
@@ -22,7 +22,7 @@ export const ScopeSelector = ({ className = 'top__context' }: { className?: stri
           ))}
         </select>
       ) : (
-        <strong className="truncate" style={{ maxWidth: 150 }}>
+        <strong className="truncate" style={{ maxWidth: 230 }} title={ws.companyName}>
           {ws.companyName}
         </strong>
       )}
@@ -31,7 +31,7 @@ export const ScopeSelector = ({ className = 'top__context' }: { className?: stri
         aria-label="Sucursal de trabajo"
         value={ws.branchId}
         onChange={(e) => ws.setBranchId(e.target.value)}
-        style={{ border: 0, height: 28, background: 'transparent', width: 'auto', maxWidth: 150, paddingLeft: 2 }}
+        style={{ border: 0, height: 28, background: 'transparent', width: 'auto', maxWidth: 190, paddingLeft: 2 }}
       >
         <option value="">Todas las sucursales</option>
         {ws.branches.map((b) => (

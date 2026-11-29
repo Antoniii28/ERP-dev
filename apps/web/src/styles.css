@@ -1175,6 +1175,8 @@ button.list__item {
 .side__nav {
   flex: 1;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
   padding: 6px 10px 12px;
   display: grid;
   align-content: start;
@@ -1183,7 +1185,7 @@ button.list__item {
 .nav-group {
   display: grid;
   gap: 1px;
-  padding-top: 10px;
+  padding-top: 6px;
 }
 .nav-group__label {
   padding: 0 8px 4px;
@@ -1197,7 +1199,7 @@ button.list__item {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 34px;
+  height: 32px;
   padding: 0 8px;
   border-radius: var(--r-md);
   color: var(--text-2);
@@ -1344,6 +1346,8 @@ button.list__item {
   flex: 1;
 }
 .top__context {
+  flex-shrink: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1354,7 +1358,7 @@ button.list__item {
   font-size: var(--fs-12);
   color: var(--text-2);
   background: var(--surface-2);
-  max-width: 320px;
+  max-width: 480px;
 }
 .top__context strong {
   color: var(--text);
@@ -2349,4 +2353,11 @@ button.list__item {
 
 @media (max-width: 760px) {
   .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; }
+}
+
+@media (max-width: 760px) {
+  .toolbar > .seg { flex: 1 1 100%; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .toolbar > .seg button { flex: 1 0 auto; }
+  .card__head { min-width: 0; }
+  .card__head > .toolbar { min-width: 0; max-width: 100%; }
 }

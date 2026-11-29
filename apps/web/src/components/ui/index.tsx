@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Icon, type IconName } from './Icon';
+import { useWorkspace as useWorkspaceGuard } from '../../auth/WorkspaceContext';
 export { Icon };
 export type { IconName };
 
@@ -35,6 +36,8 @@ export const dateTime = (v: string | Date) =>
 export const dateShort = (v: string | Date) =>
   new Date(v).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
 export const folio = (id: string) => id.slice(-6).toUpperCase();
+/** «1 par» / «n pares» con formato numérico es-MX. */
+export const pairs = (n: number) => int.format(n) + (n === 1 ? ' par' : ' pares');
 export const errorText = (e: unknown, fallback: string) => {
   const status = (e as { status?: number })?.status;
   if (status === 403) return 'No tienes permiso para realizar esta acción.';
@@ -462,3 +465,17 @@ export const ColorDot = ({ color }: { color: string }) => (
     style={{ background: swatches[color.trim().toLocaleLowerCase()] ?? '#cfd6df' }}
   />
 );
+
+/** Guarda de ruta: aplica en la interfaz el mismo permiso que exige el servidor. */
+export const RequirePermission = ({
+  any,
+  title,
+  children,
+}: {
+  any: string[];
+  title: string;
+  children: ReactNode;
+}) => {
+  const ws = useWorkspaceGuard();
+  return ws.canAny(any) ? <>{children}</> : <NoAccess title={title} />;
+};

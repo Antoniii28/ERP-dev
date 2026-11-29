@@ -36,7 +36,7 @@ test('seller completes a persisted sale without organization permissions', async
   await page.goto('/organizations');
   await expect(page.getByRole('heading', { name: 'Empresas y sucursales' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Crear empresa', exact: true })).toHaveCount(0);
-  for (const route of ['/purchases', '/finance', '/suppliers']) {
+  for (const route of ['/purchases', '/finance', '/suppliers', '/users', '/roles']) {
     await page.goto(route);
     await expect(
       page.getByText('No tienes permisos para este módulo.', { exact: true }),

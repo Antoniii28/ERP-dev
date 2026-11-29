@@ -16,6 +16,7 @@ import {
   folio,
   money,
   number,
+  pairs,
   type IconName,
 } from '../components/ui';
 import { BarList, ColumnChart } from '../components/ui/Charts';
@@ -36,7 +37,14 @@ type Overview = {
   };
   trend: Array<{ date: string; sales: number; count: number; income: number; expense: number }>;
   byBranch: Array<{ branchId: string; name: string; sales: number; salesTotal: number }>;
-  topProducts: Array<{ sku: string; label: string; quantity: number; total: number }>;
+  topProducts: Array<{
+    productId?: string;
+    sku: string;
+    label: string;
+    quantity: number;
+    total: number;
+  }>;
+  topModels?: Array<{ productId: string; name: string; quantity: number; total: number }>;
   inventory: {
     products: number;
     variants: number;
@@ -173,9 +181,21 @@ export const DashboardPage = () => {
     },
     {
       to: '/purchases?nuevo=recepcion',
-      label: 'Recibir mercancía',
+      label: 'Registrar compra recibida',
       icon: 'truck',
       ok: ws.can('purchases.create'),
+    },
+    {
+      to: '/purchase-orders',
+      label: 'Recibir órdenes de compra',
+      icon: 'inbox',
+      ok: ws.can('purchases.receive'),
+    },
+    {
+      to: '/stock?estado=bajo',
+      label: 'Ver tallas por reponer',
+      icon: 'alert',
+      ok: ws.can('inventory.read') && !canReports,
     },
     { to: '/catalog', label: 'Buscar calzado', icon: 'shoe', ok: ws.can('products.read') },
     { to: '/reports', label: 'Reporte PDF', icon: 'report', ok: canReports },
@@ -192,18 +212,19 @@ export const DashboardPage = () => {
           to: '/stock?estado=bajo',
           action: 'Ver existencias',
         },
-        data.summary.openOrders > 0 && {
-          tone: 'info' as const,
-          icon: 'truck' as const,
-          title:
-            data.summary.openOrders +
-            (data.summary.openOrders === 1
-              ? ' orden de compra pendiente'
-              : ' órdenes de compra pendientes'),
-          sub: 'Mercancía pedida que aún no se recibe completa.',
-          to: '/purchase-orders',
-          action: 'Recibir',
-        },
+        ws.canAny(['purchases.read', 'purchases.receive']) &&
+          data.summary.openOrders > 0 && {
+            tone: 'info' as const,
+            icon: 'truck' as const,
+            title:
+              data.summary.openOrders +
+              (data.summary.openOrders === 1
+                ? ' orden de compra pendiente'
+                : ' órdenes de compra pendientes'),
+            sub: 'Mercancía pedida que aún no se recibe completa.',
+            to: '/purchase-orders',
+            action: 'Recibir',
+          },
         ws.can('finance.read') &&
           data.summary.expense > data.summary.income && {
             tone: 'danger' as const,
@@ -236,16 +257,39 @@ export const DashboardPage = () => {
       ].filter(Boolean as unknown as <T>(x: T | false) => x is T)
     : [];
 
+  // Agrupa las variantes vendidas por modelo (la API devuelve el detalle por variante).
+  const topModels = useMemo(() => {
+    if (data?.topModels)
+      return data.topModels.map((m) => ({
+        key: m.productId,
+        name: m.name,
+        quantity: m.quantity,
+        total: m.total,
+      }));
+    const map = new Map<string, { key: string; name: string; quantity: number; total: number }>();
+    for (const p of data?.topProducts ?? []) {
+      const key = p.productId ?? p.label.split(' · ')[0]!;
+      const m = map.get(key) ?? { key, name: p.label.split(' · ')[0]!, quantity: 0, total: 0 };
+      m.quantity += p.quantity;
+      m.total += p.total;
+      map.set(key, m);
+    }
+    return [...map.values()].sort((a, b) => b.total - a.total);
+  }, [data]);
   const name = user?.firstName || user?.username;
   return (
     <div className="page">
       <PageHead
         title={'Hola, ' + name}
         description={
-          <>
-            {ws.branchName || 'Todas las sucursales'} ·{' '}
-            {periods.find((p) => p.id === period)!.label.toLocaleLowerCase()}
-          </>
+          !canReports ? (
+            <>{ws.branchName || 'Todas las sucursales'} · accesos de tu rol</>
+          ) : (
+            <>
+              {ws.branchName || 'Todas las sucursales'} ·{' '}
+              {periods.find((p) => p.id === period)!.label.toLocaleLowerCase()}
+            </>
+          )
         }
         actions={
           <>
@@ -366,7 +410,7 @@ export const DashboardPage = () => {
                 }
               >
                 {data.summary.salesCount ? (
-                  <ColumnChart points={series} title="Ventas netas por día" height={196} />
+                  <ColumnChart points={series} title="Ventas netas por día" height={224} />
                 ) : (
                   <Empty compact icon="chart" title="Sin ventas en este periodo" />
                 )}
@@ -374,14 +418,12 @@ export const DashboardPage = () => {
               <Card title="Modelos más vendidos" subtitle="Pares netos y venta del periodo">
                 {data.topProducts.length ? (
                   <BarList
-                    rows={data.topProducts
-                      .slice(0, 5)
-                      .map((p) => ({
-                        key: p.sku,
-                        label: p.label,
-                        value: p.total,
-                        sub: p.quantity + ' pares',
-                      }))}
+                    rows={topModels.slice(0, 5).map((m) => ({
+                      key: m.key,
+                      label: m.name,
+                      value: m.total,
+                      sub: pairs(m.quantity),
+                    }))}
                     format={money}
                   />
                 ) : (

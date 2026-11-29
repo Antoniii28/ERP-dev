@@ -17,6 +17,7 @@ import {
   folio,
   money,
   number,
+  pairs,
   type IconName,
 } from '../components/ui';
 import { BarList, ColumnChart } from '../components/ui/Charts';
@@ -134,6 +135,11 @@ export const ReportsPage = () => {
       const { blob, filename } = await download('/reports/summary/pdf?' + filter + '&type=' + type);
       const url = URL.createObjectURL(blob);
       if (previewOnly) {
+        // Los navegadores móviles no muestran PDF dentro de un iframe: se abre con el visor del sistema.
+        if (window.matchMedia('(max-width: 760px)').matches) {
+          window.open(url, '_blank', 'noopener');
+          return;
+        }
         setPreview(url);
         return;
       }
@@ -310,7 +316,7 @@ export const ReportsPage = () => {
                 <>
                   <div className="grid-2">
                     <Card title="Modelos y variantes más vendidos" subtitle={'Top ' + data.limits.topProducts + ' por venta neta'}>
-                      {data.topProducts.length ? <BarList rows={data.topProducts.slice(0, 8).map((p) => ({ key: p.sku, label: p.label, value: p.total, sub: p.quantity + ' pares' }))} format={money} /> : <Empty compact icon="shoe" title="Sin ventas en el periodo" />}
+                      {data.topProducts.length ? <BarList rows={data.topProducts.slice(0, 8).map((p) => ({ key: p.sku, label: p.label, value: p.total, sub: pairs(p.quantity) }))} format={money} /> : <Empty compact icon="shoe" title="Sin ventas en el periodo" />}
                     </Card>
                     <Card title="Ventas por sucursal">
                       <BarList rows={data.byBranch.map((b) => ({ key: b.branchId, label: b.name, value: b.salesTotal, sub: b.sales + ' tickets' }))} format={money} />

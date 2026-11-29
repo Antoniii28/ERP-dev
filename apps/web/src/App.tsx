@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { MainLayout } from './layouts/MainLayout';
+import { RequirePermission } from './components/ui';
 import { CatalogPage } from './screens/CatalogPage';
 import { CommercialPage } from './screens/CommercialPage';
 import { ContactsPage } from './screens/ContactsPage';
@@ -44,8 +45,8 @@ const App = () => (
         {/* Las alertas se integraron al Inicio («Necesita atención»); se conserva el enlace anterior. */}
         <Route path="/insights" element={<Navigate to="/dashboard" replace />} />
         <Route path="/organizations" element={<OrganizationsPage />} />
-        <Route path="/users" element={<UsersPage />} />
-        <Route path="/roles" element={<RolesPage />} />
+        <Route path="/users" element={<RequirePermission any={['users.read', 'users.create']} title="Usuarios"><UsersPage /></RequirePermission>} />
+        <Route path="/roles" element={<RequirePermission any={['roles.read', 'roles.create']} title="Roles y permisos"><RolesPage /></RequirePermission>} />
         {/* Rutas de compatibilidad (registros anteriores), accesibles desde el menú de cuenta. */}
         <Route path="/operations" element={<CoreOperationsPage key="legacy-operations" />} />
         <Route path="/commercial" element={<CommercialPage key="legacy-commercial" />} />

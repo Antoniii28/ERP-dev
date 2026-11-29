@@ -235,6 +235,34 @@ export const overview = wrap(async (req, res) => {
     PurchaseOrderModel.countDocuments({ ...base, status: { $in: ['ordered', 'partial'] } }),
     CrmInteractionModel.countDocuments({ ...(scope.companyId ? { companyId: scope.companyId } : {}), status: 'open' }),
   ]);
+  // Ranking por MODELO (no por variante): pares y venta neta, descontando devoluciones proporcionales.
+  const topModels = await SaleModel.aggregate<{ _id: unknown; quantity: number; total: number; name: string }>([
+    { $match: { ...scope.filter, status: 'completed' } },
+    { $unwind: '$items' },
+    {
+      $set: {
+        remaining: { $subtract: ['$items.quantity', { $ifNull: ['$items.returnedQuantity', 0] }] },
+        net: {
+          $multiply: [
+            { $ifNull: ['$items.netSubtotal', '$items.subtotal'] },
+            {
+              $divide: [
+                { $subtract: ['$items.quantity', { $ifNull: ['$items.returnedQuantity', 0] }] },
+                '$items.quantity',
+              ],
+            },
+          ],
+        },
+      },
+    },
+    { $group: { _id: '$items.productId', quantity: { $sum: '$remaining' }, total: { $sum: '$net' } } },
+    { $match: { quantity: { $gt: 0 } } },
+    { $sort: { total: -1, _id: 1 } },
+    { $limit: 6 },
+    { $lookup: { from: 'products', localField: '_id', foreignField: '_id', as: 'product' } },
+    { $set: { name: { $ifNull: [{ $first: '$product.name' }, 'Modelo no disponible'] } } },
+    { $project: { product: 0 } },
+  ]);
   const round = (n: number) => Math.round(n * 100) / 100;
   const salesCount = salesTrend.reduce((a, d) => a + d.count, 0);
   const days = new Map<string, { date: string; sales: number; count: number; income: number; expense: number }>();
@@ -261,6 +289,12 @@ export const overview = wrap(async (req, res) => {
       trend: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
       byBranch: report.byBranch,
       topProducts: report.topProducts.slice(0, 6),
+      topModels: topModels.map((m) => ({
+        productId: String(m._id),
+        name: m.name,
+        quantity: m.quantity,
+        total: round(m.total),
+      })),
       inventory: {
         products: report.inventory.products,
         variants: report.inventory.variants,
