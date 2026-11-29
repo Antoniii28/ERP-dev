@@ -28,6 +28,7 @@ export const DocumentsScreen = ({ kind }: { kind: 'sale' | 'purchase' }) => {
   const ws = useWorkspace();
   const [docs, setDocs] = useState<Doc[]>([]);
   const [loading, setLoading] = useState(false);
+  const [pulling, setPulling] = useState(false);
   const [error, setError] = useState('');
   const [period, setPeriod] = useState<keyof typeof periods>(kind === 'sale' ? 'today' : 'all');
   const [open, setOpen] = useState<Doc | null>(null);
@@ -72,7 +73,7 @@ export const DocumentsScreen = ({ kind }: { kind: 'sale' | 'purchase' }) => {
       <FlatList
         data={shown}
         keyExtractor={(d) => d._id}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} />}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); void load().finally(() => setPulling(false)); }} />}
         ListEmptyComponent={!loading ? <Empty title={kind === 'sale' ? 'Sin ventas en este periodo' : 'Sin compras registradas'} /> : undefined}
         renderItem={({ item: d }) => (
           <ListRow

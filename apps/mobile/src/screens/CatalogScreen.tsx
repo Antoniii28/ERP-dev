@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, ScrollView, Text, View } from 'react-native';
 import { apiGet } from '../lib/api';
-import { Badge, Button, Chip, Empty, H1, ListRow, Loading, Muted, Notice, Search, Sheet, c, money } from '../ui/kit';
+import { Badge, Button, Chip, Empty, H1, ListRow, Loading, Muted, Notice, Search, Sheet, c, money, pairs } from '../ui/kit';
+import { Photo, PhotoManager, type ProductPhoto } from '../ui/photos';
 import { useWorkspace } from '../ui/workspace';
 
 export type StockItem = {
@@ -13,6 +14,7 @@ export type StockItem = {
   productName?: string | null;
   brand?: string;
   category?: string;
+  imageUrl?: string | null;
   size?: string;
   color?: string;
   price: number;
@@ -20,7 +22,7 @@ export type StockItem = {
   minStock: number;
   isActive: boolean;
 };
-export type ModelGroup = { key: string; productId: string; name: string; brand: string; category: string; items: StockItem[]; stock: number; price: number; legacy: boolean };
+export type ModelGroup = { key: string; productId: string; name: string; brand: string; category: string; imageUrl: string | null; items: StockItem[]; stock: number; price: number; legacy: boolean };
 export const sizeSort = (a?: string, b?: string) => {
   const x = Number(a),
     y = Number(b);
@@ -31,17 +33,19 @@ export const groupByModel = (items: StockItem[]): ModelGroup[] => {
   for (const i of items) {
     const legacy = !i.variantId;
     const key = legacy ? 'p:' + i.productId : i.productId;
-    const g = map.get(key) ?? { key, productId: i.productId, name: i.productName ?? i.label, brand: i.brand ?? '', category: i.category ?? '', items: [], stock: 0, price: i.price, legacy };
+    const g = map.get(key) ?? { key, productId: i.productId, name: i.productName ?? i.label, brand: i.brand ?? '', category: i.category ?? '', imageUrl: null, items: [], stock: 0, price: i.price, legacy };
     g.items.push(i);
+    g.imageUrl ??= i.imageUrl ?? null;
     g.stock += Math.max(0, i.quantity);
     g.price = Math.min(g.price, i.price);
     map.set(key, g);
   }
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
 };
-type Model = { _id: string; name: string; brand: string; model: string; category: string; sku: string; isActive: boolean };
+type Model = { _id: string; name: string; brand: string; model: string; category: string; sku: string; isActive: boolean; coverUrl?: string | null };
 type Availability = {
   product: { name: string; brand: string; category: string; sku: string };
+  images?: ProductPhoto[];
   branches: Array<{ _id: string; name: string }>;
   variants: Array<{ variantId: string; sku: string; size: string; color: string; price: number; minStock: number; isActive: boolean; byBranch: Record<string, number> }>;
 };
@@ -94,8 +98,8 @@ export const CatalogScreen = () => {
   }, [load]);
   const groups = useMemo(() => groupByModel(stock), [stock]);
   const rows = byCatalog
-    ? models.map((m) => ({ id: m._id, name: m.name, sub: [m.brand, m.category].filter(Boolean).join(' · '), pairs: groups.find((g) => g.productId === m._id)?.stock }))
-    : groups.filter((g) => !g.legacy).map((g) => ({ id: g.productId, name: g.name, sub: [g.brand, g.category].filter(Boolean).join(' · '), pairs: g.stock }));
+    ? models.map((m) => ({ id: m._id, name: m.name, image: m.coverUrl ?? null, sub: [m.brand, m.category].filter(Boolean).join(' · '), pairs: groups.find((g) => g.productId === m._id)?.stock }))
+    : groups.filter((g) => !g.legacy).map((g) => ({ id: g.productId, name: g.name, image: g.imageUrl, sub: [g.brand, g.category].filter(Boolean).join(' · '), pairs: g.stock }));
   return (
     <View style={{ flex: 1, padding: 16 }}>
       <H1>Calzado</H1>
@@ -113,8 +117,9 @@ export const CatalogScreen = () => {
           <ListRow
             title={item.name}
             subtitle={item.sub}
+            left={<Photo uri={item.image} size={48} />}
             onPress={() => setOpen(item.id)}
-            right={item.pairs !== undefined ? <Badge label={item.pairs + ' pares'} tone={item.pairs > 0 ? 'success' : 'danger'} /> : undefined}
+            right={item.pairs !== undefined ? <Badge label={pairs(item.pairs)} tone={item.pairs > 0 ? 'success' : 'danger'} /> : undefined}
           />
         )}
       />
@@ -128,10 +133,12 @@ const ModelSheet = ({ productId, onClose }: { productId: string; onClose: () => 
   const [data, setData] = useState<Availability | null>(null);
   const [error, setError] = useState('');
   const [color, setColor] = useState('');
+  const [photos, setPhotos] = useState<ProductPhoto[]>([]);
   useEffect(() => {
     apiGet<Availability>('/stock/availability?' + new URLSearchParams({ companyId: ws.companyId, productId }).toString())
       .then((d) => {
         setData(d);
+        setPhotos(d.images ?? []);
         setColor(d.variants.find((v) => v.isActive)?.color ?? '');
       })
       .catch((e) => setError(ws.reportError(e)));
@@ -153,6 +160,15 @@ const ModelSheet = ({ productId, onClose }: { productId: string; onClose: () => 
         <ScrollView contentContainerStyle={{ padding: 16 }}>
           {error ? <Notice tone="error" text={error} /> : null}
           {!data && !error ? <Loading /> : null}
+          {data ? (
+            <View style={{ marginBottom: 14 }}>
+              <Photo
+                size="fill"
+                uri={(photos.find((p) => p.colorKey && p.colorKey === color.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleUpperCase('es-MX')) ?? photos[0])?.url}
+                label={'Fotografía de ' + data.product.name + (color ? ', color ' + color : '')}
+              />
+            </View>
+          ) : null}
           {data && !active.length ? <Empty title="Este modelo aún no tiene tallas activas" /> : null}
           {data && active.length ? (
             <>
@@ -174,7 +190,7 @@ const ModelSheet = ({ productId, onClose }: { productId: string; onClose: () => 
                   <Text style={[cell, { color: c.text3 }]}>Precio</Text>
                 </View>
                 {sizes.map((v) => (
-                  <View key={v.variantId} style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: c.border }} accessible accessibilityLabel={'Talla ' + v.size + ': ' + data.branches.map((b) => b.name + ' ' + (v.byBranch[b._id] ?? 0) + ' pares').join(', ')}>
+                  <View key={v.variantId} style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: c.border }} accessible accessibilityLabel={'Talla ' + v.size + ': ' + data.branches.map((b) => b.name + ' ' + pairs(v.byBranch[b._id] ?? 0)).join(', ')}>
                     <Text style={[cell, { flex: 1.2, textAlign: 'left', fontWeight: '800' }]}>{v.size}</Text>
                     {data.branches.map((b) => {
                       const n = v.byBranch[b._id] ?? 0;
@@ -191,6 +207,7 @@ const ModelSheet = ({ productId, onClose }: { productId: string; onClose: () => 
               <Muted style={{ marginTop: 8 }}>Verde: disponible · Ámbar: en o bajo mínimo · Rojo: agotado.</Muted>
             </>
           ) : null}
+          {data ? <PhotoManager productId={productId} colors={colors} onChange={setPhotos} /> : null}
         </ScrollView>
       </View>
     </Sheet>

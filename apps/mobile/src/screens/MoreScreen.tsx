@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Linking, ScrollView, Text, View } from 'react-native';
 import { modulesFor, type MobileModule } from '../components/moduleNavigation';
 import { API_URL, apiGet, getHealthStatus } from '../lib/api';
-import { Badge, Button, Card, Chip, Empty, H1, Kpi, ListRow, Loading, Muted, Notice, Search, c, money } from '../ui/kit';
+import { Badge, Button, Card, Chip, Empty, H1, Kpi, ListRow, Loading, Muted, Notice, Search, c, money, pairs } from '../ui/kit';
 import { useWorkspace } from '../ui/workspace';
 import { DocumentsScreen } from './SalesScreen';
 
@@ -87,7 +87,8 @@ const PartyScreen = ({ kind }: { kind: 'customers' | 'suppliers' }) => {
 };
 
 type Report = { identity: { company: string; branch: string }; summary: { salesTotal: number; purchaseTotal: number; income: number; expense: number; balance: number }; inventory: { inventoryUnits: number; lowStock: number }; topProducts: Array<{ sku: string; label: string; quantity: number; total: number }> };
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** Fecha LOCAL AAAA-MM-DD (no UTC): después de las 18:00 en México, UTC ya es el día siguiente. */
+const iso = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 const ReportsScreen = () => {
   const ws = useWorkspace();
   const [days, setDays] = useState(30);
@@ -132,7 +133,7 @@ const ReportsScreen = () => {
           </View>
           <Card title="Modelos más vendidos">
             {data.topProducts.slice(0, 8).map((p) => (
-              <ListRow key={p.sku} title={p.label} subtitle={p.quantity + ' pares'} right={<Text style={{ fontWeight: '800' }}>{money(p.total)}</Text>} />
+              <ListRow key={p.sku} title={p.label} subtitle={pairs(p.quantity)} right={<Text style={{ fontWeight: '800' }}>{money(p.total)}</Text>} />
             ))}
             {!data.topProducts.length && <Empty title="Sin ventas en el periodo" />}
           </Card>

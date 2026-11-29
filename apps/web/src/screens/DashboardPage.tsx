@@ -78,7 +78,8 @@ const periods = [
   { id: 'month', label: 'Este mes', days: 0 },
 ] as const;
 type PeriodId = (typeof periods)[number]['id'];
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** Fecha LOCAL AAAA-MM-DD (no UTC): después de las 18:00 en México, UTC ya es el día siguiente. */
+const iso = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 const range = (id: PeriodId) => {
   const to = new Date();
   const from = new Date(to);

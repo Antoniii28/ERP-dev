@@ -50,7 +50,8 @@ export type TradeDoc = {
 export const refId = (r: Ref) => (typeof r === 'string' ? r : r?._id ?? '');
 export const refName = (r: Ref) => (typeof r === 'object' && r ? r.name ?? '' : '');
 const payment: Record<string, string> = { cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia' };
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** Fecha LOCAL AAAA-MM-DD (no UTC): después de las 18:00 en México, UTC ya es el día siguiente. */
+const iso = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 
 export const SalesPage = () => {
   const { api } = useAuth();
@@ -87,7 +88,7 @@ export const SalesPage = () => {
   const filtered = useMemo(() => {
     const term = q.trim().toLocaleLowerCase();
     return docs.filter((d) => {
-      const day = d.createdAt.slice(0, 10);
+      const day = iso(new Date(d.createdAt)); // día local, igual que los filtros
       if (ws.branchId && refId(d.branchId) !== ws.branchId) return false;
       if (status && d.status !== status) return false;
       if (method && d.paymentMethod !== method) return false;

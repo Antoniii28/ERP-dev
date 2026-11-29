@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { apiGet } from '../lib/api';
-import { Badge, Button, Card, Chip, Empty, H1, Kpi, ListRow, Loading, Muted, Notice, c, dateTime, folio, money } from '../ui/kit';
+import { Badge, Button, Card, Chip, Empty, H1, Kpi, ListRow, Loading, Muted, Notice, c, dateTime, folio, money, pairs } from '../ui/kit';
 import { useWorkspace } from '../ui/workspace';
 
 type Overview = {
   summary: { salesTotal: number; salesCount: number; averageTicket: number; income: number; expense: number; openOrders: number; previousSalesTotal: number | null };
   trend: Array<{ date: string; sales: number }>;
   topProducts: Array<{ sku: string; label: string; quantity: number; total: number }>;
+  /** Agrupado por modelo (todas sus tallas y colores). */
+  topModels?: Array<{ productId: string; name: string; quantity: number; total: number }>;
   inventory: { inventoryUnits: number; lowStock: number; alerts: Array<{ id: string; name: string; sku: string; quantity: number; minStock: number; branchName: string }> };
   recentSales: Array<{ _id: string; createdAt: string; total: number; status: string; items: number; branch: string }>;
 };
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** Fecha LOCAL AAAA-MM-DD (no UTC): después de las 18:00 en México, UTC ya es el día siguiente. */
+const iso = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 const ranges = { today: 'Hoy', '7d': '7 días', '30d': '30 días' } as const;
 type Range = keyof typeof ranges;
 
@@ -21,6 +24,8 @@ export const HomeScreen = ({ go }: { go: (key: 'sell' | 'catalog' | 'sales') => 
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // H-13: el indicador de «deslizar para actualizar» solo aparece cuando la persona desliza.
+  const [pulling, setPulling] = useState(false);
   const name = ws.user.firstName || ws.user.username;
   const load = useCallback(async () => {
     if (!ws.can('reports.read') || !ws.companyId) return;
@@ -44,7 +49,7 @@ export const HomeScreen = ({ go }: { go: (key: 'sell' | 'catalog' | 'sales') => 
   }, [load]);
   const max = Math.max(...(data?.trend.map((t) => t.sales) ?? [1]), 1);
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} />}>
+    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); void load().finally(() => setPulling(false)); }} />}>
       <H1>Hola, {name}</H1>
       <Muted style={{ marginBottom: 12 }}>{ws.companyName || 'Tu tienda'}{ws.branchId ? ' · ' + (ws.branches.find((b) => b._id === ws.branchId)?.name ?? '') : ''}</Muted>
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
@@ -66,10 +71,11 @@ export const HomeScreen = ({ go }: { go: (key: 'sell' | 'catalog' | 'sales') => 
           </ScrollView>
           {error ? <Notice tone="error" text={error} action={{ label: 'Reintentar', onPress: () => void load() }} /> : null}
           {!data && !error ? <Loading label="Calculando el resumen…" /> : null}
+          {data && loading && !pulling ? <Muted style={{ marginBottom: 8 }}>Actualizando…</Muted> : null}
           {data ? (
             <>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-                <Kpi label="Ventas netas" value={money(data.summary.salesTotal)} hint={data.summary.salesCount + ' tickets'} />
+                <Kpi label="Ventas netas" value={money(data.summary.salesTotal)} hint={data.summary.salesCount + (data.summary.salesCount === 1 ? ' ticket' : ' tickets')} />
                 <Kpi label="Ticket promedio" value={money(data.summary.averageTicket)} />
                 <Kpi label="Pares en inventario" value={String(data.inventory.inventoryUnits)} hint="al momento" />
                 <Kpi label="Por reponer" value={String(data.inventory.lowStock)} hint="variantes en o bajo mínimo" tone={data.inventory.lowStock ? c.warning : undefined} />
@@ -99,15 +105,15 @@ export const HomeScreen = ({ go }: { go: (key: 'sell' | 'catalog' | 'sales') => 
                 ))}
               </Card>
               <Card title="Más vendidos">
-                {data.topProducts.length ? (
-                  data.topProducts.slice(0, 5).map((p) => <ListRow key={p.sku} title={p.label} subtitle={p.quantity + ' pares'} right={<Text style={{ fontWeight: '800' }}>{money(p.total)}</Text>} />)
+                {(data.topModels ?? data.topProducts).length ? (
+                  (data.topModels ?? data.topProducts.map((p) => ({ productId: p.sku, name: p.label, quantity: p.quantity, total: p.total }))).slice(0, 5).map((p) => <ListRow key={p.productId} title={p.name} subtitle={pairs(p.quantity)} right={<Text style={{ fontWeight: '800' }}>{money(p.total)}</Text>} />)
                 ) : (
                   <Empty title="Aún no hay ventas en el periodo" />
                 )}
               </Card>
               <Card title="Últimas ventas" right={ws.can('sales.read') ? <Text onPress={() => go('sales')} style={{ color: c.primary, fontWeight: '800' }} accessibilityRole="link">Ver todas</Text> : undefined}>
                 {data.recentSales.slice(0, 5).map((s) => (
-                  <ListRow key={s._id} title={'Venta #' + folio(s._id)} subtitle={dateTime(s.createdAt) + ' · ' + s.branch + ' · ' + s.items + ' pares'} right={<Text style={{ fontWeight: '800' }}>{money(s.total)}</Text>} />
+                  <ListRow key={s._id} title={'Venta #' + folio(s._id)} subtitle={dateTime(s.createdAt) + ' · ' + s.branch + ' · ' + pairs(s.items)} right={<Text style={{ fontWeight: '800' }}>{money(s.total)}</Text>} />
                 ))}
                 {!data.recentSales.length && <Empty title="Sin ventas recientes" />}
               </Card>

@@ -203,21 +203,26 @@ export const Kpi = ({ label, value, hint, tone }: { label: string; value: string
   </View>
 );
 
+/** «1 par» / «3 pares». */
+export const pairs = (n: number) => n + (n === 1 ? ' par' : ' pares');
 export const ListRow = ({
   title,
   subtitle,
+  left,
   right,
   onPress,
   accessibilityLabel,
 }: {
   title: string;
   subtitle?: string;
+  left?: ReactNode;
   right?: ReactNode;
   onPress?: () => void;
   accessibilityLabel?: string;
 }) => {
   const body = (
     <>
+      {left ? <View style={{ marginRight: 12 }}>{left}</View> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={s.rowTitle} numberOfLines={1}>
           {title}

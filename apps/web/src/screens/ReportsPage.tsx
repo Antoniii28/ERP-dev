@@ -44,7 +44,8 @@ const types: Array<{ id: ReportType; name: string; icon: IconName; detail: strin
   { id: 'inventory', name: 'Inventario y alertas', icon: 'boxes', detail: 'Pares actuales y tallas por reponer' },
   { id: 'finance', name: 'Movimientos financieros', icon: 'wallet', detail: 'Ingresos y egresos registrados' },
 ];
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** Fecha LOCAL AAAA-MM-DD (no UTC): después de las 18:00 en México, UTC ya es el día siguiente. */
+const iso = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 const presets = () => {
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));

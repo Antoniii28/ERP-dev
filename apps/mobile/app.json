@@ -27,7 +27,15 @@
       "expo-router",
       "expo-secure-store",
       "expo-asset",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "JAFORA usa tus fotos solo cuando eliges una imagen para un producto.",
+          "cameraPermission": "JAFORA usa la cámara solo cuando decides fotografiar un producto.",
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { apiGet, apiPost, operationKey } from '../lib/api';
-import { Badge, Button, Chip, Empty, H1, ListRow, Loading, Muted, Notice, Search, Sheet, c, folio, money } from '../ui/kit';
+import { Badge, Button, Chip, Empty, H1, ListRow, Loading, Muted, Notice, Search, Sheet, c, folio, money, pairs } from '../ui/kit';
+import { Photo } from '../ui/photos';
 import { useWorkspace } from '../ui/workspace';
 import { BranchChips, groupByModel, sizeSort, type ModelGroup, type StockItem } from './CatalogScreen';
 
@@ -77,9 +78,10 @@ export const SellScreen = () => {
               <ListRow
                 title={g.name}
                 subtitle={money(g.price) + ' · ' + [g.brand, g.category].filter(Boolean).join(' · ')}
-                accessibilityLabel={g.name + ', ' + g.stock + ' pares disponibles'}
+                accessibilityLabel={g.name + ', ' + pairs(g.stock) + ' disponibles'}
+                left={<Photo uri={g.imageUrl} size={52} />}
                 onPress={() => (g.legacy ? add(g.items[0]!) : setPicking(g))}
-                right={<Badge label={g.stock > 0 ? g.stock + ' pares' : 'Agotado'} tone={g.stock > 0 ? 'success' : 'danger'} />}
+                right={<Badge label={g.stock > 0 ? pairs(g.stock) : 'Agotado'} tone={g.stock > 0 ? 'success' : 'danger'} />}
               />
             )}
           />

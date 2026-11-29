@@ -318,3 +318,31 @@ export const apiPost = async <T>(path: string, body: unknown): Promise<T> => {
 /** Clave de idempotencia para reintentos seguros (no es un secreto). */
 export const operationKey = () =>
   'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
+
+/** Escritura autenticada genérica (PATCH, PUT, DELETE o cuerpo binario de una fotografía). */
+export const apiSend = async <T>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: Blob | object,
+  contentType = 'application/json',
+): Promise<T> => {
+  const epoch = sessionEpoch;
+  const binary = typeof Blob !== 'undefined' && body instanceof Blob;
+  const response = await authorizedRequest(path, {
+    method,
+    headers: body === undefined ? {} : { 'Content-Type': contentType },
+    ...(body === undefined ? {} : { body: binary ? (body as Blob) : JSON.stringify(body) }),
+  });
+  try {
+    const envelope = await parse<T>(response);
+    assertEpoch(epoch);
+    return envelope.data;
+  } catch (error) {
+    assertEpoch(epoch);
+    throw error;
+  }
+};
+
+/** Las fotografías llegan como rutas firmadas relativas a la API; se convierten en URL absolutas. */
+export const mediaUrl = (path?: string | null) =>
+  !path ? null : path.startsWith('/api/') ? API_URL.replace(/\/api\/v1\/?$/, '') + path : path;
