@@ -42,9 +42,23 @@ type Overview = {
     variants: number;
     inventoryUnits: number;
     lowStock: number;
-    alerts: Array<{ id: string; name: string; sku: string; quantity: number; minStock: number; branchName: string }>;
+    alerts: Array<{
+      id: string;
+      name: string;
+      sku: string;
+      quantity: number;
+      minStock: number;
+      branchName: string;
+    }>;
   };
-  recentSales: Array<{ _id: string; createdAt: string; total: number; status: string; items: number; branch: string }>;
+  recentSales: Array<{
+    _id: string;
+    createdAt: string;
+    total: number;
+    status: string;
+    items: number;
+    branch: string;
+  }>;
 };
 
 const periods = [
@@ -63,15 +77,25 @@ const range = (id: PeriodId) => {
   return { from: iso(from), to: iso(to) };
 };
 const shortDay = (d: string) =>
-  new Date(d + 'T12:00:00Z').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  new Date(d + 'T12:00:00Z').toLocaleDateString('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
 
 const Delta = ({ now, before }: { now: number; before: number | null }) => {
   if (before === null) return null;
-  if (!before) return now ? <span className="delta delta--flat">sin ventas en el periodo anterior</span> : null;
+  if (!before)
+    return now ? (
+      <span className="delta delta--flat">sin ventas en el periodo anterior</span>
+    ) : null;
   const pct = ((now - before) / before) * 100;
   const tone = Math.abs(pct) < 0.5 ? 'flat' : pct > 0 ? 'up' : 'down';
   return (
-    <span className={'delta delta--' + tone} title="Comparado con el periodo anterior de la misma duración">
+    <span
+      className={'delta delta--' + tone}
+      title="Comparado con el periodo anterior de la misma duración"
+    >
       {tone !== 'flat' && <Icon name={pct > 0 ? 'arrowUp' : 'arrowDown'} size={12} />}
       {Math.abs(pct).toLocaleString('es-MX', { maximumFractionDigits: 1 })}% vs. periodo anterior
     </span>
@@ -141,8 +165,18 @@ export const DashboardPage = () => {
 
   const quickAll: Array<{ to: string; label: string; icon: IconName; ok: boolean }> = [
     { to: '/pos', label: 'Nueva venta', icon: 'pos', ok: ws.can('sales.create') },
-    { to: '/stock', label: 'Consultar existencias', icon: 'boxes', ok: ws.canAny(['inventory.read']) },
-    { to: '/purchases?nuevo=recepcion', label: 'Recibir mercancía', icon: 'truck', ok: ws.can('purchases.create') },
+    {
+      to: '/stock',
+      label: 'Consultar existencias',
+      icon: 'boxes',
+      ok: ws.canAny(['inventory.read']),
+    },
+    {
+      to: '/purchases?nuevo=recepcion',
+      label: 'Recibir mercancía',
+      icon: 'truck',
+      ok: ws.can('purchases.create'),
+    },
     { to: '/catalog', label: 'Buscar calzado', icon: 'shoe', ok: ws.can('products.read') },
     { to: '/reports', label: 'Reporte PDF', icon: 'report', ok: canReports },
   ];
@@ -161,27 +195,36 @@ export const DashboardPage = () => {
         data.summary.openOrders > 0 && {
           tone: 'info' as const,
           icon: 'truck' as const,
-          title: data.summary.openOrders + (data.summary.openOrders === 1 ? ' orden de compra pendiente' : ' órdenes de compra pendientes'),
+          title:
+            data.summary.openOrders +
+            (data.summary.openOrders === 1
+              ? ' orden de compra pendiente'
+              : ' órdenes de compra pendientes'),
           sub: 'Mercancía pedida que aún no se recibe completa.',
           to: '/purchase-orders',
           action: 'Recibir',
         },
-        ws.can('finance.read') && data.summary.expense > data.summary.income && {
-          tone: 'danger' as const,
-          icon: 'wallet' as const,
-          title: 'Egresos mayores que ingresos en el periodo',
-          sub: 'Diferencia de ' + money(data.summary.expense - data.summary.income) + '. Incluye compras de mercancía.',
-          to: '/finance',
-          action: 'Ver finanzas',
-        },
-        ws.can('crm.read') && (data.summary.openFollowups ?? 0) > 0 && {
-          tone: 'info' as const,
-          icon: 'users' as const,
-          title: data.summary.openFollowups + ' seguimientos de clientes abiertos',
-          sub: 'Llamadas, apartados o pendientes registrados con clientes.',
-          to: '/crm',
-          action: 'Atender',
-        },
+        ws.can('finance.read') &&
+          data.summary.expense > data.summary.income && {
+            tone: 'danger' as const,
+            icon: 'wallet' as const,
+            title: 'Egresos mayores que ingresos en el periodo',
+            sub:
+              'Diferencia de ' +
+              money(data.summary.expense - data.summary.income) +
+              '. Incluye compras de mercancía.',
+            to: '/finance',
+            action: 'Ver finanzas',
+          },
+        ws.can('crm.read') &&
+          (data.summary.openFollowups ?? 0) > 0 && {
+            tone: 'info' as const,
+            icon: 'users' as const,
+            title: data.summary.openFollowups + ' seguimientos de clientes abiertos',
+            sub: 'Llamadas, apartados o pendientes registrados con clientes.',
+            to: '/crm',
+            action: 'Atender',
+          },
         data.summary.salesCount === 0 && {
           tone: 'info' as const,
           icon: 'receipt' as const,
@@ -216,7 +259,13 @@ export const DashboardPage = () => {
               </div>
             )}
             {canReports && (
-              <button className="btn btn--icon" onClick={() => void load()} disabled={loading} aria-label="Actualizar datos" title="Actualizar datos">
+              <button
+                className="btn btn--icon"
+                onClick={() => void load()}
+                disabled={loading}
+                aria-label="Actualizar datos"
+                title="Actualizar datos"
+              >
                 <Icon name="refresh" />
               </button>
             )}
@@ -248,7 +297,14 @@ export const DashboardPage = () => {
       )}
 
       {error && (
-        <Alert tone="error" action={<button className="btn btn--sm" onClick={() => void load()}>Reintentar</button>}>
+        <Alert
+          tone="error"
+          action={
+            <button className="btn btn--sm" onClick={() => void load()}>
+              Reintentar
+            </button>
+          }
+        >
           {error}
         </Alert>
       )}
@@ -282,13 +338,14 @@ export const DashboardPage = () => {
             <div className="kpi">
               <span className="kpi__label">Pares en inventario</span>
               <span className="kpi__value">{number(data.inventory.inventoryUnits)}</span>
-              <span className="kpi__meta">
-                {number(data.inventory.variants)} variantes · hoy
-              </span>
+              <span className="kpi__meta">{number(data.inventory.variants)} variantes · hoy</span>
             </div>
             <div className="kpi">
               <span className="kpi__label">Alertas de stock</span>
-              <span className="kpi__value" style={{ color: data.inventory.lowStock ? 'var(--warning)' : undefined }}>
+              <span
+                className="kpi__value"
+                style={{ color: data.inventory.lowStock ? 'var(--warning)' : undefined }}
+              >
                 {number(data.inventory.lowStock)}
               </span>
               <span className="kpi__meta">variantes en o bajo mínimo</span>
@@ -296,44 +353,74 @@ export const DashboardPage = () => {
           </section>
 
           <div className="split split--dash">
-            <Card
-              title="Ventas netas por día"
-              subtitle="Descontando devoluciones · pasa el cursor sobre una barra para ver el detalle"
-              actions={
-                ws.can('sales.read') && (
-                  <Link to="/sales" className="btn btn--sm btn--ghost">
-                    Ver ventas <Icon name="chevronRight" />
-                  </Link>
-                )
-              }
-            >
-              {data.summary.salesCount ? (
-                <ColumnChart points={series} title="Ventas netas por día" height={196} />
-              ) : (
-                <Empty compact icon="chart" title="Sin ventas en este periodo" />
-              )}
-            </Card>
+            <div className="stack" style={{ gap: 'var(--s-4)' }}>
+              <Card
+                title="Ventas netas por día"
+                subtitle="Descontando devoluciones · pasa el cursor sobre una barra para ver el detalle"
+                actions={
+                  ws.can('sales.read') && (
+                    <Link to="/sales" className="btn btn--sm btn--ghost">
+                      Ver ventas <Icon name="chevronRight" />
+                    </Link>
+                  )
+                }
+              >
+                {data.summary.salesCount ? (
+                  <ColumnChart points={series} title="Ventas netas por día" height={196} />
+                ) : (
+                  <Empty compact icon="chart" title="Sin ventas en este periodo" />
+                )}
+              </Card>
+              <Card title="Modelos más vendidos" subtitle="Pares netos y venta del periodo">
+                {data.topProducts.length ? (
+                  <BarList
+                    rows={data.topProducts
+                      .slice(0, 5)
+                      .map((p) => ({
+                        key: p.sku,
+                        label: p.label,
+                        value: p.total,
+                        sub: p.quantity + ' pares',
+                      }))}
+                    format={money}
+                  />
+                ) : (
+                  <Empty compact icon="shoe" title="Aún no hay ventas" />
+                )}
+              </Card>
+            </div>
             <Card title="Necesita atención" flush>
               {attention.length ? (
                 <div className="list">
                   {attention.map((a) =>
                     a.to ? (
                       <Link className="list__item" to={a.to} key={a.title}>
-                        <span className={'timeline__dot'} style={{ background: `var(--${a.tone}-bg)`, color: `var(--${a.tone})` }}>
+                        <span
+                          className={'timeline__dot'}
+                          style={{ background: `var(--${a.tone}-bg)`, color: `var(--${a.tone})` }}
+                        >
                           <Icon name={a.icon} />
                         </span>
                         <span className="list__main">
-                          <span className="list__title" style={{ whiteSpace: 'normal' }}>{a.title}</span>
-                          <span className="list__sub" style={{ whiteSpace: 'normal' }}>{a.sub}</span>
+                          <span className="list__title" style={{ whiteSpace: 'normal' }}>
+                            {a.title}
+                          </span>
+                          <span className="list__sub" style={{ whiteSpace: 'normal' }}>
+                            {a.sub}
+                          </span>
                         </span>
                         <span className="btn btn--sm">{a.action}</span>
                       </Link>
                     ) : (
                       <div className="list__item" key={a.title}>
-                        <span className="timeline__dot"><Icon name={a.icon} /></span>
+                        <span className="timeline__dot">
+                          <Icon name={a.icon} />
+                        </span>
                         <span className="list__main">
                           <span className="list__title">{a.title}</span>
-                          <span className="list__sub" style={{ whiteSpace: 'normal' }}>{a.sub}</span>
+                          <span className="list__sub" style={{ whiteSpace: 'normal' }}>
+                            {a.sub}
+                          </span>
                         </span>
                       </div>
                     ),
@@ -346,68 +433,113 @@ export const DashboardPage = () => {
               )}
               {data.inventory.alerts.length > 0 && (
                 <>
-                  <div className="card__head" style={{ borderTop: '1px solid var(--border)', minHeight: 40 }}>
+                  <div
+                    className="card__head"
+                    style={{ borderTop: '1px solid var(--border)', minHeight: 40 }}
+                  >
                     <h3>Por reponer</h3>
                     <span className="muted small">existencia / mínimo</span>
                   </div>
                   <div className="list">
-                    {data.inventory.alerts.slice(0, 4).map((a) => (
+                    {data.inventory.alerts.slice(0, 5).map((a) => (
                       <div className="list__item" key={a.id} style={{ paddingBlock: 6 }}>
                         <span className="list__main">
-                          <span className="list__title">{a.name.replace(' · ' + a.branchName, '')}</span>
-                          <span className="list__sub">{a.branchName} · {a.sku}</span>
+                          <span className="list__title">
+                            {a.name.replace(' · ' + a.branchName, '')}
+                          </span>
+                          <span className="list__sub">
+                            {a.branchName} · {a.sku}
+                          </span>
                         </span>
-                        <span className={'stock-pill ' + (a.quantity <= 0 ? 'stock-pill--out' : 'stock-pill--low')}>
+                        <span
+                          className={
+                            'stock-pill ' +
+                            (a.quantity <= 0 ? 'stock-pill--out' : 'stock-pill--low')
+                          }
+                        >
                           {a.quantity}/{a.minStock}
                         </span>
                       </div>
                     ))}
                   </div>
+                  {data.inventory.lowStock > 5 && ws.can('inventory.read') && (
+                    <div className="card__foot">
+                      <span className="muted">{data.inventory.lowStock - 5} más por reponer</span>
+                      <Link to="/stock?estado=bajo" className="btn btn--sm btn--ghost">
+                        Ver lista completa <Icon name="chevronRight" />
+                      </Link>
+                    </div>
+                  )}
                 </>
               )}
             </Card>
           </div>
 
-          <div className="grid-3">
-            <Card title="Modelos más vendidos" subtitle="Pares netos y venta del periodo">
-              {data.topProducts.length ? (
-                <BarList
-                  rows={data.topProducts.map((p) => ({ key: p.sku, label: p.label, value: p.total, sub: p.quantity + ' pares' }))}
-                  format={money}
-                />
-              ) : (
-                <Empty compact icon="shoe" title="Aún no hay ventas" />
-              )}
-            </Card>
+          <div className="grid-2">
             {ws.can('finance.read') ? (
               <Card
                 title="Flujo de caja registrado"
                 subtitle="Ingresos y egresos del periodo; no equivale a utilidad"
-                actions={<Link to="/finance" className="btn btn--sm btn--ghost">Detalle <Icon name="chevronRight" /></Link>}
+                actions={
+                  <Link to="/finance" className="btn btn--sm btn--ghost">
+                    Detalle <Icon name="chevronRight" />
+                  </Link>
+                }
               >
                 <BarList
                   rows={[
-                    { key: 'in', label: 'Ingresos', value: data.summary.income, color: 'var(--chart-1)' },
-                    { key: 'out', label: 'Egresos', value: data.summary.expense, color: 'var(--chart-2)', sub: 'incluye compras' },
+                    {
+                      key: 'in',
+                      label: 'Ingresos',
+                      value: data.summary.income,
+                      color: 'var(--chart-1)',
+                    },
+                    {
+                      key: 'out',
+                      label: 'Egresos',
+                      value: data.summary.expense,
+                      color: 'var(--chart-2)',
+                      sub: 'incluye compras',
+                    },
                   ]}
                   format={money}
                 />
                 <div className="totals" style={{ marginTop: 12 }}>
                   <div className="totals__row strong">
                     <span>Flujo neto</span>
-                    <span style={{ color: data.summary.balance < 0 ? 'var(--danger)' : 'var(--success)' }}>{money(data.summary.balance)}</span>
+                    <span
+                      style={{
+                        color: data.summary.balance < 0 ? 'var(--danger)' : 'var(--success)',
+                      }}
+                    >
+                      {money(data.summary.balance)}
+                    </span>
                   </div>
                 </div>
               </Card>
             ) : (
               <Card title="Ventas por sucursal">
-                <BarList rows={data.byBranch.map((b) => ({ key: b.branchId, label: b.name, value: b.salesTotal, sub: b.sales + ' tickets' }))} format={money} />
+                <BarList
+                  rows={data.byBranch.map((b) => ({
+                    key: b.branchId,
+                    label: b.name,
+                    value: b.salesTotal,
+                    sub: b.sales + ' tickets',
+                  }))}
+                  format={money}
+                />
               </Card>
             )}
             <Card
               title="Últimas ventas"
               flush
-              actions={ws.can('sales.read') && <Link to="/sales" className="btn btn--sm btn--ghost">Todas <Icon name="chevronRight" /></Link>}
+              actions={
+                ws.can('sales.read') && (
+                  <Link to="/sales" className="btn btn--sm btn--ghost">
+                    Todas <Icon name="chevronRight" />
+                  </Link>
+                )
+              }
             >
               {data.recentSales.length ? (
                 <div className="list">
@@ -415,9 +547,13 @@ export const DashboardPage = () => {
                     <div className="list__item" key={s._id} style={{ paddingBlock: 7 }}>
                       <span className="list__main">
                         <span className="list__title">
-                          Venta #{folio(s._id)} {s.status !== 'completed' && <StatusBadge status={s.status} />}
+                          Venta #{folio(s._id)}{' '}
+                          {s.status !== 'completed' && <StatusBadge status={s.status} />}
                         </span>
-                        <span className="list__sub">{dateTime(s.createdAt)} · {s.branch} · {s.items} {s.items === 1 ? 'par' : 'pares'}</span>
+                        <span className="list__sub">
+                          {dateTime(s.createdAt)} · {s.branch} · {s.items}{' '}
+                          {s.items === 1 ? 'par' : 'pares'}
+                        </span>
                       </span>
                       <span className="list__end strong">{money(s.total)}</span>
                     </div>
@@ -448,7 +584,10 @@ export const DashboardPage = () => {
                         <td className="num">{number(b.sales)}</td>
                         <td className="num">{money(b.salesTotal)}</td>
                         <td className="num">
-                          {data.summary.salesTotal ? Math.round((b.salesTotal / data.summary.salesTotal) * 100) : 0}%
+                          {data.summary.salesTotal
+                            ? Math.round((b.salesTotal / data.summary.salesTotal) * 100)
+                            : 0}
+                          %
                         </td>
                       </tr>
                     ))}
@@ -458,7 +597,8 @@ export const DashboardPage = () => {
             </Card>
           )}
           <p className="muted small">
-            <Badge plain>Base de cálculo</Badge> Ventas netas por fecha del documento (días en UTC), con devoluciones descontadas. Inventario al momento de consultar.
+            <Badge plain>Base de cálculo</Badge> Ventas netas por fecha del documento (días en UTC),
+            con devoluciones descontadas. Inventario al momento de consultar.
           </p>
         </>
       )}

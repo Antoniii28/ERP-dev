@@ -166,6 +166,7 @@ export const OrganizationsPage = () => {
           <form className="info-card admin-form" onSubmit={createBranch}>
             <h2>Nueva sucursal</h2>
             <select
+              aria-label="Empresa de la sucursal"
               value={branch.companyId}
               onChange={(e) => setBranch({ ...branch, companyId: e.target.value })}
               required

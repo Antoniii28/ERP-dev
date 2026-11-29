@@ -1,0 +1,52 @@
+{
+  "log": [
+    {
+      "step": "login",
+      "ms": 1113,
+      "ok": true
+    },
+    {
+      "step": "pos-model",
+      "ms": 1653,
+      "ok": true
+    },
+    {
+      "step": "pos-cart",
+      "ms": 446,
+      "ok": true
+    },
+    {
+      "step": "catalog-detail",
+      "ms": 1063,
+      "ok": true
+    },
+    {
+      "step": "catalog-curve",
+      "ms": 589,
+      "ok": true
+    },
+    {
+      "step": "stock-move",
+      "ms": 990,
+      "ok": true
+    },
+    {
+      "step": "purchase-composer",
+      "ms": 913,
+      "ok": true
+    },
+    {
+      "step": "sales-detail",
+      "ms": 1421,
+      "ok": true
+    },
+    {
+      "step": "palette",
+      "ms": 414,
+      "ok": true
+    }
+  ],
+  "errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+}

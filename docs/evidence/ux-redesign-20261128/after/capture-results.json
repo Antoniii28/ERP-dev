@@ -3,7 +3,7 @@
     "route": "/dashboard",
     "width": 1366,
     "height": 768,
-    "scrollHeight": 1320,
+    "scrollHeight": 1392,
     "overflowX": false,
     "wide": [],
     "h1": "Hola, Administración",
@@ -90,6 +90,16 @@
     "errors": []
   },
   {
+    "route": "/crm",
+    "width": 1366,
+    "height": 768,
+    "scrollHeight": 768,
+    "overflowX": false,
+    "wide": [],
+    "h1": "Clientes",
+    "errors": []
+  },
+  {
     "route": "/finance",
     "width": 1366,
     "height": 768,
@@ -107,16 +117,6 @@
     "overflowX": false,
     "wide": [],
     "h1": "Reportes",
-    "errors": []
-  },
-  {
-    "route": "/crm",
-    "width": 1366,
-    "height": 768,
-    "scrollHeight": 768,
-    "overflowX": false,
-    "wide": [],
-    "h1": "Relación con clientes",
     "errors": []
   },
   {
@@ -153,7 +153,7 @@
     "route": "/dashboard",
     "width": 390,
     "height": 844,
-    "scrollHeight": 2557,
+    "scrollHeight": 2649,
     "overflowX": false,
     "wide": [],
     "h1": "Hola, Administración",
@@ -268,6 +268,20 @@
     "errors": []
   },
   {
+    "route": "/crm",
+    "width": 390,
+    "height": 844,
+    "scrollHeight": 844,
+    "overflowX": false,
+    "wide": [
+      "TABLE.table",
+      "THEAD.",
+      "TR."
+    ],
+    "h1": "Clientes",
+    "errors": []
+  },
+  {
     "route": "/finance",
     "width": 390,
     "height": 844,
@@ -296,16 +310,6 @@
     "errors": []
   },
   {
-    "route": "/crm",
-    "width": 390,
-    "height": 844,
-    "scrollHeight": 844,
-    "overflowX": false,
-    "wide": [],
-    "h1": "Relación con clientes",
-    "errors": []
-  },
-  {
     "route": "/organizations",
     "width": 390,
     "height": 844,
@@ -329,7 +333,7 @@
     "route": "/roles",
     "width": 390,
     "height": 844,
-    "scrollHeight": 1137,
+    "scrollHeight": 1155,
     "overflowX": false,
     "wide": [],
     "h1": "Roles y permisos",

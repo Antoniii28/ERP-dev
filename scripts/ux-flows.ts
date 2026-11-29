@@ -34,13 +34,20 @@ await step('login', async (p) => {
   await p.locator('input[type=password]').fill(admin.password);
   await p.locator('form button[type=submit]').click();
   await p.waitForURL(/dashboard/);
-  const select = p.getByLabel('Sucursal de trabajo').first();
-  await select.waitFor({ timeout: 8000 });
-  if (await select.isVisible()) await select.selectOption({ index: 1 });
+  if (width > 760) {
+    const select = p.getByLabel('Sucursal de trabajo').first();
+    await select.waitFor({ timeout: 8000 });
+    await select.selectOption({ index: 1 });
+  }
 });
 await step('pos-model', async (p) => {
   await p.goto(session.webUrl + '/pos');
   await p.locator('.model-tile').first().waitFor();
+  if (await p.getByRole('group', { name: 'Sucursal' }).isVisible().catch(() => false)) {
+    await p.getByRole('group', { name: 'Sucursal' }).locator('.model-tile').first().click();
+    await p.getByRole('heading', { name: 'Vender', level: 1 }).waitFor();
+    await p.waitForTimeout(600);
+  }
   await p.locator('.model-tile').first().click();
   await p.locator('.size-btn').first().waitFor();
   await shot('pos-sizes');
@@ -53,7 +60,9 @@ await step('pos-cart', async (p) => {
 });
 await step('catalog-detail', async (p) => {
   await p.goto(session.webUrl + '/catalog');
+  if (width <= 1100) await p.getByRole('region', { name: 'Modelos de calzado' }).getByRole('row').nth(1).click();
   await p.locator('.matrix').first().waitFor({ timeout: 8000 });
+  await p.locator('.matrix').first().scrollIntoViewIfNeeded();
   await shot('catalog-detail');
 });
 await step('catalog-curve', async (p) => {

@@ -137,6 +137,15 @@ export const PosPage = () => {
   const generation = useRef(0);
   const searchRef = useRef<HTMLInputElement>(null);
   const cartRef = useRef<HTMLElement>(null);
+  // La barra flotante del carrito solo aparece si el carrito no está a la vista (teléfono).
+  const [cartInView, setCartInView] = useState(false);
+  useEffect(() => {
+    const el = cartRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => setCartInView(Boolean(entry?.isIntersecting)), { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const load = useCallback(async () => {
     const current = ++generation.current;
@@ -745,7 +754,7 @@ export const PosPage = () => {
         )}
       </aside>
 
-      {cart.length > 0 && !receipt && !showCart && (
+      {cart.length > 0 && !receipt && !showCart && !cartInView && (
         <div className="mobile-cart-bar">
           <span>
             {units} {units === 1 ? 'par' : 'pares'} · {money(net)}
