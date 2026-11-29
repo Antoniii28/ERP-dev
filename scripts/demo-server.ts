@@ -138,6 +138,12 @@ const server = await new Promise<ReturnType<typeof app.listen>>((accept, reject)
   const instance = app.listen(apiPort, host, () => accept(instance));
   instance.once('error', reject);
 });
+// adb reverse (Android por USB) conecta con localhost del PC, que Windows resuelve como ::1.
+// Se escucha también en el loopback IPv6: sigue sin ser accesible desde la red.
+const serverV6 = await new Promise<ReturnType<typeof app.listen> | null>((accept) => {
+  const instance = app.listen(apiPort, '::1', () => accept(instance));
+  instance.once('error', () => accept(null));
+});
 const request = async (path: string, body?: unknown, token?: string) => {
   const response = await fetch(apiUrl + path, {
     method: body === undefined ? 'GET' : 'POST',
@@ -322,6 +328,7 @@ const stop = async () => {
   stopping = true;
   await web.close();
   server.close();
+  serverV6?.close();
   await mongoose.disconnect();
   await db.stop();
   process.exit(0);

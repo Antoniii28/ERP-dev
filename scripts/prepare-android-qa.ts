@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -113,6 +113,15 @@ console.warn(
 // HTTP sin cifrar solo se permite hacia loopback (uso por USB con `adb reverse`), nunca hacia Internet.
 const release = process.argv.includes('--release');
 if (release) {
+  // Expo Router no descubre rutas a través de la junction de src al empaquetar el release:
+  // se reemplaza el enlace (rmdir elimina solo el enlace, nunca el origen) por una copia real.
+  const srcLink = join(target, 'src');
+  if (lstatSync(srcLink).isSymbolicLink()) {
+    if (process.platform === 'win32') await run(process.env.ComSpec ?? 'cmd.exe', ['/d', '/c', 'rmdir', srcLink], target);
+    else unlinkSync(srcLink);
+  } else rmSync(srcLink, { recursive: true, force: true });
+  cpSync(join(mobile, 'src'), srcLink, { recursive: true });
+  if (!existsSync(join(srcLink, 'app', 'index.tsx'))) throw new Error('Copia de src incompleta');
   const resXml = join(target, 'android/app/src/main/res/xml');
   mkdirSync(resXml, { recursive: true });
   writeFileSync(

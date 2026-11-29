@@ -61,7 +61,7 @@ const Root = () => {
 };
 
 const Logo = ({ inverse }: { inverse?: boolean }) => (
-  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessible accessibilityLabel="JAFORA ERP">
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessible focusable={false} accessibilityRole="image" accessibilityLabel="JAFORA ERP">
     <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ color: '#5FD0D4', fontSize: 24, fontWeight: '900' }}>A</Text>
     </View>

@@ -104,7 +104,7 @@ Las páginas de Existencias y Finanzas son más altas que antes porque ahora mue
 - Compilación release autónoma: ver [instalación](android-redesign-install.md).
 
 ## 7. Matriz de aceptación
-(Se completa en la sección 9 con los resultados de la puerta final.)
+Ver sección 9.
 
 ## 8. EDT/WBS, hitos y riesgos
 | WBS | Módulo | Entregables |
@@ -120,8 +120,8 @@ Las páginas de Existencias y Finanzas son más altas que antes porque ahora mue
 | H-01 | Diagnóstico, capturas «antes» y benchmarking | PASS (`b1cf6ec`, `docs/research`) |
 | H-02 | Sistema de diseño, shell, Inicio, POS y Ventas | PASS (`b1cf6ec`) |
 | H-03 | Calzado, Existencias, Compras, Contactos, Finanzas, Reportes | PASS (`b983685`, `bdca54d`) |
-| H-04 | Android rediseñado y APK release | Ver sección 9 |
-| H-05 | Puerta técnica y documentación | Ver sección 9 |
+| H-04 | Android rediseñado y APK release | PARCIAL: APK release autónomo PASS y abre en emulador; uso con datos y prueba física BLOCKED (sección 9) |
+| H-05 | Puerta técnica y documentación | PASS (sección 9) |
 
 | Riesgo | Mitigación |
 |---|---|
@@ -130,3 +130,50 @@ Las páginas de Existencias y Finanzas son más altas que antes porque ahora mue
 | APK firmado con la clave de depuración del proyecto | Apto para demostración, no para tienda. La firma de producción requiere una clave privada del propietario. |
 | HTTP sin cifrar hacia loopback en el APK | Limitado a 127.0.0.1/localhost mediante `adb reverse`; producción requiere HTTPS. |
 | Pantallas de compatibilidad con diseño heredado | Estilizadas por `compat.css`; fuera del menú principal. |
+
+## 9. Puerta final (2026-11-28, ejecutada en secuencia por memoria limitada: 0,7–1,2 GB libres de 7,8 GB)
+
+| Verificación | Comando | Resultado |
+|---|---|---|
+| Typecheck completo (raíz, E2E, móvil, workspaces) | `npm run typecheck` | PASS |
+| Lint | `npm run lint` | PASS |
+| Build Web | `npm run build` | PASS (53 módulos; JS 485 kB / 136 kB gzip; CSS 41 kB) |
+| Unitarias e integración | `npm test` | PASS 118/118 (12 archivos; incluye RBAC, aislamiento entre empresas, transacciones, inventario y PDF) |
+| E2E escritorio + móvil web | `npm run test:e2e` | PASS 30/30 (15 + 15) |
+| Accesibilidad básica automatizada (15 rutas, 390 px táctil) | `npx tsx scripts/ux-a11y.ts` | PASS tras corregir 1 selector sin etiqueta; 0 controles sin nombre, 0 imágenes sin `alt`, 0 objetivos < 24 px |
+| Capturas finales 1366/390 y recorridos interactivos | `scripts/ux-capture.ts`, `scripts/ux-flows.ts` | PASS: sin desbordamiento horizontal ni errores de consola (salvo el 401 esperado del intento de restaurar sesión) |
+| PDF de 5 tipos renderizados y revisados | Script descrito en evidencias | PASS (`docs/evidence/.../pdf/`) |
+| APK release autónomo | `npm run mobile:build:release` | PASS: BUILD SUCCESSFUL; arm64-v8a + x86_64; SHA-256 en `.qa-android/release/latest.json` |
+| APK abre sin Metro (emulador API 36) | `adb install` + captura | PASS tras corregir el defecto de rutas en el bundle release |
+| Login y pestañas con datos en Android | `adb reverse` | **BLOCKED** (túnel sin datos en este equipo; detalle en el documento de instalación) |
+| Teléfono físico | — | **BLOCKED** (sin dispositivo) |
+| Prueba con usuarios reales | — | NO REALIZADA (solo evaluación heurística y automatizada) |
+
+### Matriz de aceptación
+| ID | Criterio | Estado |
+|---|---|---|
+| AC-01 | Rama autorizada, sin push ni despliegue; APK originales intactos | PASS |
+| AC-02 | Navegación y accesos según permisos (vendedor sin módulos administrativos) | PASS (E2E) |
+| AC-03 | Cambio visual perceptible y sistema de diseño coherente | PASS (capturas antes/después; CSS sin reglas huérfanas ni tokens sin definir) |
+| AC-04 | Inicio con filtros y alertas accionables, sin indicadores inventados | PASS |
+| AC-05 | POS por modelo, color y talla con existencias; venta persistida | PASS (E2E y recorridos) |
+| AC-06 | Calzado e inventario responden talla, color, pares y sucursal en una vista | PASS |
+| AC-07 | Compras: orden, recepción parcial y cierre del pendiente | PASS (E2E) |
+| AC-08 | Reportes en pantalla y 5 PDF; permisos y aislamiento | PASS (E2E e integración) |
+| AC-09 | Responsive 1920–360 px sin desbordamiento | PASS (capturas 1920, 1440*, 1366, 1024, 768, 390, 360) |
+| AC-10 | Accesibilidad: nombres, etiquetas, foco, táctil 44 px, movimiento reducido | PASS (verificación automatizada básica; no equivale a una auditoría WCAG completa) |
+| AC-11 | APK release autónomo | PASS |
+| AC-12 | Android validado con datos en un dispositivo | BLOCKED |
+
+\*1440 px queda cubierto entre las capturas de 1366 y 1920; no se archivó por separado.
+
+### Correcciones de esta etapa
+- Sistema de diseño: se eliminaron reglas CSS huérfanas (disclosure, timeline, utilidades `span-*`, estado `is-expanded` nunca activado) y una regla contradictoria de cuadrícula en teléfono; se comprobó que todos los tokens usados están definidos.
+- Revisión como zapatería: barra flotante del carrito oculta mientras el carrito está a la vista; mosaicos de modelo en una columna en teléfono; impresión del POS limitada al comprobante; Inicio sin huecos (modelos más vendidos bajo la gráfica) y enlace a la lista completa de reposición.
+- Android: el release no contenía las rutas de Expo Router (pantalla «Unmatched Route») → el script copia `src` real; el logotipo mostraba un recuadro de foco → no enfocable.
+- Demo: la API también escucha en `::1` (loopback IPv6) para el túnel USB, sin exponerse a la red.
+
+### Bloqueos que requieren tu intervención
+1. **Teléfono Android físico** conectado por USB para la lista de aceptación de `android-redesign-install.md`.
+2. **Firma de producción** del APK (clave privada propia) si se distribuirá fuera de la demostración.
+3. Para usar la app sin cable: un backend publicado con **HTTPS** (requiere tu autorización; no se publicó nada).
