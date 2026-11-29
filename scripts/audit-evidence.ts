@@ -6,7 +6,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { chromium, type Browser, type Page } from '@playwright/test';
 
 type Account = { email: string; password: string; role: string };
 type Session = { webUrl: string; apiUrl: string; companyId: string; branchIds: string[]; accounts: Account[] };
