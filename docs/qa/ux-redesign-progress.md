@@ -36,3 +36,10 @@ Documento de entrega con matriz de aceptación: [ux-redesign-delivery.md](ux-red
 - Estilos en línea anulaban las reglas responsive (superposición a 360 px) → clases `split--dash/catalog/reports`.
 - Compilación Android: `NoDefaultCurrentDirectoryInExePath` impedía ejecutar `gradlew.bat` → ruta explícita `.\gradlew.bat`.
 - Las pruebas PDF fallaron una vez bajo la carga de la compilación nativa y pasaron al aislarlas; se repiten en la puerta final.
+
+## Auditoría visual y funcional — 2026-11-29
+- Evidencias fuera del repositorio: `C:\JAFORA-EVIDENCIAS\auditoria-2026-11-29` (246 PNG, 7 PDF, informe, índice y galerías) y `C:\JAFORA-EVIDENCIAS\JAFORA-Auditoria-Visual-Completa.zip`. La corrida preliminar se conserva en `auditoria-2026-11-28-corrida-preliminar`.
+- Scripts reproducibles: `scripts/audit-evidence.ts` (Web, 4 roles, procesos y permisos), `scripts/audit-followup.ts` (verificaciones), `scripts/android-audit.ts` (ADB), `scripts/audit-gallery.ts` (índice y galerías).
+- Correcciones: `87c1204`, `5eef526`, `b6f1318`, `b643414`, `7ebf136`, `1138e08`. Hallazgos y estado en `INFORME-AUDITORIA.md` (H-01…H-20).
+- Android: APK de teléfono `.qa-android/release/JAFORA-ERP-redesign-20261129-release.apk` (release, firma de depuración, bundle embebido). Variante solo para emulador: `…-emulator-qa.apk` (API 10.0.2.2). En este equipo `adb reverse` no transmite datos; teléfono físico pendiente.
+- Pendientes: H-13 (indicador de recarga en Android), H-16 (placeholder como etiqueta en Administración), H-18 (texto del KPI de alertas), H-17 (agrupación en UTC), H-14 (rejilla de KPI en tableta).
