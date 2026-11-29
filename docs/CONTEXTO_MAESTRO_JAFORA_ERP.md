@@ -530,3 +530,32 @@ Cierre adicional: f14315b protege las rutas enfocadas contra acceso de vendedor 
 ## 19. Rediseño profesional Web y Android — 2026-11-28
 
 Rama `feature/professional-ux-redesign` (base `45131c1`), autorizada por el propietario con autonomía de diseño. Nuevo sistema de diseño (tokens, componentes, iconos SVG propios), shell con navegación por tarea, contexto empresa·sucursal global y búsqueda Ctrl+K. Pantallas nuevas: Inicio con filtros y «Necesita atención», POS de zapatería (modelo → color → talla con existencias), Ventas (`/sales`), Calzado con matriz talla × color y curva de tallas, Existencias, Compras unificadas, Clientes/Proveedores con historial, Seguimiento, Finanzas y Reportes con vista en pantalla equivalente al PDF. API solo aditiva (`/dashboard/overview`, `/stock/availability`, campos extra en `/stock/balances`); sin cambios de modelos. `/insights` se integró al Inicio; `/operations` y `/commercial` se conservan como compatibilidad. Android rediseñado en JS (pestañas, venta rápida, consultas) y build release con bundle embebido (`npm run mobile:build:release`, API por `adb reverse` a 127.0.0.1). Detalle, matriz de aceptación y resultados: `docs/qa/ux-redesign-delivery.md`; bitácora: `docs/qa/ux-redesign-progress.md`. No hubo push ni despliegue; los APK originales siguen sin seguimiento.
+
+## 20. Refinamiento final, fotografías y demostración — 2026-11-29
+
+Rama `feature/professional-ux-redesign` (desde `2e20c86`). Se conservó el diseño aprobado; sin rediseño general.
+
+- **Fotografías de calzado:**
+  - Colección `productimages`, almacenamiento local por empresa en `MEDIA_DIR` y URL firmadas HMAC con caducidad.
+  - Validación por firma binaria y límites de 5 MB, 12 fotos y 64–6000 px.
+  - Foto por color y foto principal, sin duplicar por talla.
+  - Web: explorador de archivos y arrastrar y soltar, con vista previa, reemplazo y eliminación con confirmación.
+  - Android: galería y cámara mediante `expo-image-picker` y `expo-image-manipulator`.
+  - Arquitectura en `docs/architecture/photo-storage.md`.
+- **Fechas:**
+  - Reportes, inicio y PDF agrupan por la zona IANA de la empresa (`Company.timezone`, por omisión `America/Mexico_City`).
+  - Los filtros de cliente usan la fecha local (antes UTC).
+- **Administración:** Usuarios, Roles (permisos legibles agrupados) y Empresa y sucursales pasan al sistema visual actual (H-16).
+- **Hallazgos:**
+  - Resueltos: H-13, H-14, H-17 y H-18, y la pluralización.
+  - Defecto nuevo corregido: el POS y Calzado solo leían 100 variantes.
+- **Demo:**
+  - Base sintética persistente y aislada en `.qa-android/demo/data`, con siembra idempotente.
+  - 20 modelos, 195 variantes y 37 fotos ilustradas originales.
+  - Parada segura con `npm run demo:stop`. Guía en `docs/qa/demo-guide.md`.
+- **Pruebas** (actuales, no históricas):
+  - 128/128 unitarias e integración, incluidas 10 de fotografías.
+  - 32/32 E2E en una ejecución completa.
+  - Verificación de fotos en la demo: 10/10, y persisten tras dos reinicios.
+- **Seguridad del flujo:** el nombre del APK incluye fecha y hora, y el script se niega a sobrescribir. No hay push ni despliegue.
+- **Resultados finales de APK y evidencias:** `docs/qa/final-delivery-2026-11-29.md`.

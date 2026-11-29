@@ -116,7 +116,31 @@ await step('calzado', async () => {
   await tap('Calzado', 3500);
   await shot('calzado-listado', 'Calzado: listado de modelos con pares.');
   await tap(/^Bota Sierra/, 4000);
-  await shot('calzado-detalle-tallas-sucursal', 'Detalle de modelo: pares por talla y sucursal, color seleccionable.');
+  await shot('calzado-detalle-tallas-sucursal', 'Detalle de modelo: foto del color, pares por talla y sucursal.');
+  await tap(/^Negro/, 2500).catch(() => undefined);
+  await shot('calzado-foto-por-color', 'Al elegir otro color se muestra su fotografía.');
+  await tap('Cerrar detalle del modelo', 1500);
+});
+await step('fotos-android', async () => {
+  // Imagen sintética copiada a la galería del EMULADOR (nunca se leen fotos personales).
+  const photo = resolve(process.env.JAFORA_ANDROID_PHOTO ?? '.qa-android/demo/photo-assets/m10-oxford-negro.jpg');
+  adb('push', photo, '/sdcard/Pictures/jafora-demo-bota.jpg');
+  adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Pictures/jafora-demo-bota.jpg');
+  await sleep(1500);
+  await tap('Calzado', 2500);
+  await tap(/^Zapato de vestir Gala/, 4000);
+  for (let i = 0; i < 3; i++) adb('shell', 'input', 'swipe', '540', '1700', '540', '700', '300');
+  await sleep(1000);
+  await shot('fotos-modelo-sin-foto', 'Modelo sin fotografía: estado neutro y botones Galería / Tomar foto.');
+  await tap('Elegir de la galería', 3500);
+  await shot('fotos-selector-del-sistema', 'Selector de fotos del sistema Android (sin permiso global de galería).');
+  const thumb = dump().find((nd) => /jafora|Photo|Foto|imagen|Image/i.test(nd.desc));
+  if (!thumb) throw new Error('No se encontró la imagen en el selector');
+  adb('shell', 'input', 'tap', String(Math.round(thumb.x)), String(Math.round(thumb.y)));
+  await sleep(4000);
+  await shot('fotos-vista-previa', 'Vista previa de la foto elegida, con selección de color.');
+  await tap('Subir fotografía', 6000);
+  await shot('fotos-subida', 'Fotografía subida desde Android: aparece como principal.');
   await tap('Cerrar detalle del modelo', 1500);
 });
 await step('vender', async () => {

@@ -1,0 +1,50 @@
+# Manual de usuario — JAFORA ERP (zapatería)
+
+## Entrar
+Abre la dirección de JAFORA, escribe tu correo y contraseña y pulsa **Ingresar a JAFORA**. Arriba eliges empresa y sucursal; el menú solo muestra lo que tu rol permite.
+
+## Menú
+| Grupo | Pantallas |
+|---|---|
+| Operación | **Inicio** (indicadores y pendientes), **Vender** (punto de venta), **Ventas** (historial, devoluciones, comprobantes) |
+| Inventario | **Calzado** (modelos, tallas, colores y fotos), **Existencias** (pares por sucursal, ajustes y transferencias) |
+| Abastecimiento | **Compras** (órdenes, recepción, cancelación), **Proveedores** |
+| Gestión | **Clientes** (con seguimiento), **Finanzas** (ingresos y gastos), **Reportes** (5 PDF) |
+| Administración | **Empresa y sucursales**, **Usuarios**, **Roles y permisos** |
+
+## Fotografías de productos
+**Formatos:** JPG, PNG o WebP, hasta 12 por modelo. Las fotos grandes se reducen automáticamente (máximo 1600 px) y el servidor rechaza archivos que no sean imágenes reales.
+
+### En la computadora
+1. **Calzado → Nuevo modelo**. En **Fotografías**, pulsa **Elegir archivos…** para abrir el explorador de Windows y escoge una o varias imágenes de cualquier carpeta, o arrástralas al recuadro punteado.
+2. Revisa las vistas previas. La primera será la **principal**; quita la que no quieras con ✕.
+3. Pulsa **Guardar modelo**: las fotos se suben al guardar.
+
+Para un modelo existente, ábrelo en **Calzado** y usa la sección **Fotografías**:
+- **Color**: asigna la foto a un color. En Vender, al elegir ese color se muestra su foto.
+- ★ **Usar como principal**: será la miniatura del modelo.
+- ↻ **Reemplazar**: elige otro archivo; se conservan el color y el orden.
+- 🗑 **Eliminar**: pide confirmación y borra solo la foto, nunca el modelo, sus tallas ni sus existencias.
+
+**Permisos:** ver requiere *Consultar modelos*; subir requiere *Registrar* o *Editar*; reemplazar, eliminar o cambiar la principal requiere *Editar precios, variantes y fotografías*.
+
+### En Android
+1. **Calzado** → toca el modelo → **Fotografías**.
+2. **Elegir de la galería** (selector del sistema; no da acceso a todas tus fotos) o **Tomar foto** (pide permiso de cámara solo en ese momento).
+3. Revisa la vista previa, indica el color y pulsa **Subir fotografía**.
+4. **Principal** y **Eliminar** (con confirmación) aparecen si tu rol lo permite.
+
+Las fotos que subas desde la web se ven en Android y al revés.
+
+## Vender (punto de venta)
+1. Elige la sucursal.
+2. Busca el modelo por nombre, SKU o código de barras, o reconócelo por la foto.
+3. Elige color y talla; se muestran los pares disponibles en la sucursal.
+4. Agrega al carrito, ajusta la cantidad, el cliente y el descuento autorizado, y cobra con el método de pago.
+5. Imprime o consulta el comprobante. El inventario se descuenta automáticamente.
+
+## Reportes
+**Reportes** → tipo (Resumen ejecutivo, Ventas, Compras, Inventario, Finanzas) → periodo y sucursal → **Vista previa** → **Descargar PDF**.
+
+- Las fechas corresponden a la zona horaria de la empresa, configurable en **Empresa y sucursales**.
+- El «flujo neto» (ingresos menos gastos registrados) **no** es utilidad contable.

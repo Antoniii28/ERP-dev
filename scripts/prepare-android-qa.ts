@@ -54,6 +54,20 @@ const run = (command: string, args: string[], cwd: string) =>
       code === 0 ? resolveRun() : reject(new Error('El comando terminó con código ' + code)),
     );
   });
+// Caché de Metro PROPIA de cada proyecto nativo de QA: la caché global de %TEMP% reutilizaba
+// transformaciones (ruta de la app de Expo Router) de otro proyecto y embebía un bundle antiguo.
+writeFileSync(
+  join(target, 'metro.config.js'),
+  [
+    "const path = require('path');",
+    "const { getDefaultConfig } = require('expo/metro-config');",
+    "const { FileStore } = require('metro-cache');",
+    'const config = getDefaultConfig(__dirname);',
+    "config.cacheStores = [new FileStore({ root: path.join(__dirname, '.metro-cache') })];",
+    'module.exports = config;',
+    '',
+  ].join('\n'),
+);
 const ready = join(target, '.prebuild-complete');
 if (!existsSync(ready)) {
   await run(
@@ -87,7 +101,9 @@ if (process.platform === 'win32') {
     withoutQa +
       '\n// JAFORA QA native paths begin\nandroid {\n  externalNativeBuild { cmake { buildStagingDirectory file("' +
       staging +
-      '") } }\n  defaultConfig { externalNativeBuild { cmake { arguments "-DCMAKE_OBJECT_PATH_MAX=240" } } }\n}\n// JAFORA QA native paths end\n',
+      '") } }\n  defaultConfig { externalNativeBuild { cmake { arguments "-DCMAKE_OBJECT_PATH_MAX=240" } } }\n}\n' +
+      // La caché de Metro conservaba la ruta de la app de un proyecto nativo anterior (bundle antiguo en el APK).
+      'react { extraPackagerArgs = ["--reset-cache"] }\n// JAFORA QA native paths end\n',
   );
 }
 const sdk =
@@ -177,10 +193,24 @@ if (process.argv.includes('--build')) {
     );
   if (release) {
     const built = join(target, 'android/app/build/outputs/apk/release/app-release.apk');
-    const stamp = new Date().toISOString().slice(0, 10).replaceAll('-', '');
-    const destination = join(root, '.qa-android/release', 'JAFORA-ERP-redesign-' + stamp + '-' + apkLabel + '.apk');
+    // Fecha y hora en el nombre: nunca se reutiliza ni se sobrescribe un APK anterior.
+    const now = new Date();
+    const stamp = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('') + '-' + String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0');
+    const version = (JSON.parse(appText) as { expo: { version: string } }).expo.version;
+    const destination = join(root, '.qa-android/release', 'JAFORA-ERP-v' + version + '-' + stamp + '-' + apkLabel + '.apk');
+    // El bundle embebido debe provenir de ESTE proyecto nativo (no de una caché de otro).
+    const mapFile = join(target, 'android/app/build/generated/sourcemaps/react/release/index.android.bundle.map');
+    if (!existsSync(mapFile)) throw new Error('Falta el sourcemap del bundle; no se puede verificar su origen');
+    {
+      // Con caché propia, Metro usa rutas relativas al proyecto (/src/...). Se rechaza cualquier ruta de OTRO proyecto nativo.
+      const sources = (JSON.parse(readFileSync(mapFile, 'utf8')) as { sources: string[] }).sources.filter((x) => /\/src\/(screens|ui|app)\//.test(x));
+      const foreign = sources.filter((x) => /native-[0-9a-f]{10}\//.test(x) && !x.includes('native-' + hash + '/'));
+      if (!sources.length || foreign.length) throw new Error('Bundle con código de otro proyecto nativo: ' + foreign.slice(0, 3).join(', '));
+      console.warn('Bundle verificado: ' + sources.length + ' módulos de la app desde native-' + hash);
+    }
     mkdirSync(dirname(destination), { recursive: true });
-    cpSync(built, destination);
+    if (existsSync(destination)) throw new Error('Ya existe ' + destination + '; no se sobrescribe.');
+    cpSync(built, destination, { errorOnExist: true, force: false });
     const digest = createHash('sha256').update(readFileSync(destination)).digest('hex');
     writeFileSync(
       join(root, '.qa-android/release', emulatorQa ? 'latest-emulator-qa.json' : 'latest.json'),
