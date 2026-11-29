@@ -53,7 +53,9 @@ Las credenciales sintéticas están en `.qa-android\demo\session.json` (local; e
 | Compilación release, firma, ABI, permisos y bundle embebido | **PASS** (`aapt`, `apksigner` y SHA-256 del bundle dentro del APK = bundle generado) |
 | Código de fotografías presente en el bundle (sourcemap) | **PASS** |
 | Tipos (`tsc`) y lint del código Android | **PASS** |
-| Recorrido en emulador con este APK | **NO VERIFICADO**: el APK es solo arm64. Una variante x86_64 requiere otra compilación nativa (unos 20 min), y en este equipo la memoria libre (menos de 1,4 GB) ya hizo que el sistema detuviera una compilación. El recorrido anterior (29/11, APK sin fotos) se conserva como **HISTÓRICO** |
+| Variante para emulador `JAFORA-ERP-v1.0.0-20261129-1546-emulator-qa.apk` (x86_64, API `10.0.2.2`; SHA-256 `98a7bc1c…1201`, 30 825 784 bytes) | **PASS**: compilación, firma v2 y bundle verificado |
+| Emulador: instalación y apertura sin Metro; pantalla de acceso y validación de campos vacíos | **PASS** (`15-android/01`, `02`) |
+| Emulador: inicio de sesión, Calzado con fotos, carga desde la galería, venta y modo sin conexión | **BLOCKED**: con el emulador (1,5 GB) la memoria libre del equipo bajó a 175–195 MB, la interfaz de Android dejó de responder (`uiautomator dump` falla) y se apagó el emulador para proteger el equipo |
 | `adb reverse` en el emulador de este equipo | **BLOCKED** (acepta la conexión pero no transmite datos; ver la auditoría anterior) |
 | Teléfono físico | **BLOCKED**: no hay dispositivo conectado |
 

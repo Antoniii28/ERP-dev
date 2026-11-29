@@ -81,7 +81,8 @@ Las fotos son ilustraciones originales generadas por el proyecto (`scripts/demo-
 | Totales PDF frente a API | Ventas coinciden ($95,494). Compras y egresos difieren en $2,520: es la recepción del escenario 3, registrada después de generar los PDF |
 | Permisos | El vendedor no ve controles de fotos (0) y recibe 403 al subir o eliminar; consulta solo lectura; empresas aisladas (integración) |
 | APK | **PASS** en compilación, firma v2, ABI, permisos y bundle verificado (§5) |
-| Android en dispositivo o emulador con este APK | **NO VERIFICADO / BLOCKED** (§6) |
+| Android: variante para emulador (x86_64) | **PASS**: compilación, firma y bundle verificado; instala y abre sin Metro; la validación de acceso funciona |
+| Android: recorrido con datos en el emulador | **BLOCKED** por memoria (175 MB libres con el emulador; la interfaz dejó de responder). Teléfono físico: BLOCKED (§6) |
 
 ## 5. APK
 - **Archivo:** `C:\ERP\.qa-android\release\JAFORA-ERP-v1.0.0-20261129-1438-release.apk`

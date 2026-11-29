@@ -91,9 +91,13 @@ const logout = async () => {
 };
 
 // Restaura la red por si una corrida previa se interrumpió con el modo avión activo.
-adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable');
-adb('shell', 'svc', 'wifi', 'enable');
-adb('shell', 'svc', 'data', 'enable');
+// Cada servicio puede no existir según la imagen o el arranque (p. ej. «phone»): no detiene el recorrido.
+for (const args of [['cmd', 'connectivity', 'airplane-mode', 'disable'], ['svc', 'wifi', 'enable'], ['svc', 'data', 'enable']])
+  try {
+    adb('shell', ...args);
+  } catch {
+    console.warn('Aviso: no se pudo ejecutar ' + args.join(' '));
+  }
 adb('shell', 'pm', 'clear', 'com.jafora.mobile');
 await launch();
 await step('login', async () => {
@@ -192,8 +196,12 @@ await step('sin-conexion', async () => {
   await tap('7 días', 5000);
   await shot('sin-conexion', 'Modo avión: aviso de falta de conexión con botón Reintentar.');
   adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable');
-  adb('shell', 'svc', 'wifi', 'enable');
-  adb('shell', 'svc', 'data', 'enable');
+  for (const args of [['svc', 'wifi', 'enable'], ['svc', 'data', 'enable']])
+    try {
+      adb('shell', ...args);
+    } catch {
+      /* servicio no disponible en esta imagen */
+    }
   await sleep(12000);
   await tap('Reintentar', 4000).catch(() => undefined);
   await shot('conexion-recuperada', 'Conexión recuperada tras Reintentar.');
