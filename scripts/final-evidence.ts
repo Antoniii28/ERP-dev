@@ -254,35 +254,47 @@ await step('modulos', a, async () => {
   await shot(a, '10-finanzas', 'finanzas', 'Ingresos, gastos y flujo neto (no es utilidad contable).', R);
 });
 
-// ===== 08 Abastecimiento: recibir orden pendiente =====
+// ===== 08 Abastecimiento: alerta → orden → recepción → existencias =====
 await step('abastecimiento', a, async () => {
-  await go(a, '/purchase-orders');
-  await shot(a, '08-compras', 'ordenes-por-recibir', 'Órdenes por recibir (pendiente «Reposición de temporada escolar»).', R, false);
-  const row = a.getByRole('row').filter({ hasText: 'Centro' }).filter({ has: a.getByRole('button', { name: /^Recibir [a-f0-9]{24}$/ }) }).first();
-  const button = row.getByRole('button', { name: /^Recibir [a-f0-9]{24}$/ });
-  const orderId = (await button.getAttribute('aria-label'))!.replace('Recibir ', '');
-  await button.click();
-  const inputs = a.getByLabel(/^Recibir PB-17-/);
-  await inputs.first().waitFor();
-  const skus: string[] = [];
-  for (const input of await inputs.all()) {
-    skus.push((await input.getAttribute('aria-label'))!.replace('Recibir ', ''));
-    await input.fill(String(await input.getAttribute('max')));
-  }
-  const before = await Promise.all(skus.map((sku) => qty(tk, centroId, sku)));
+  // Una alerta real de stock bajo en Centro (calculada por la API con datos persistidos).
+  const overview = (await api(tk, '/dashboard/overview?' + new URLSearchParams({ companyId: session.companyId, branchId: centroId }))) as {
+    inventory: { alerts: Array<{ sku: string; quantity: number; minStock: number; variantId?: string }> };
+  };
+  const alert = overview.inventory.alerts.find((x) => x.variantId && x.sku.startsWith('PB-'));
+  if (!alert) throw new Error('No hay alertas de stock en Centro');
+  await go(a, '/stock');
+  await a.getByRole('button', { name: 'Por reponer', exact: true }).click();
+  await shot(a, '08-compras', 'alerta-por-reponer', `Alerta de stock: ${alert.sku} con ${alert.quantity} par(es), mínimo ${alert.minStock}.`, R, false);
+  await go(a, '/purchases?nuevo=orden');
+  const form = a.getByRole('form', { name: 'Compra' });
+  await form.getByRole('button', { name: 'Orden sin recibir', exact: true }).click();
+  await form.getByLabel('Sucursal', { exact: true }).selectOption({ label: CENTRO });
+  await form.getByLabel('Proveedor').selectOption({ label: 'Distribuidora Horizonte · DEMO' });
+  await form.getByLabel('Buscar artículo para la compra').fill(alert.sku);
+  await a.waitForTimeout(900);
+  await form.getByRole('button', { name: 'Agregar ' + alert.sku, exact: true }).click();
+  await form.getByLabel('Cantidad ' + alert.sku, { exact: true }).fill('6');
+  await shot(a, '08-compras', 'orden-de-compra', `Orden de compra a proveedor: 6 pares de ${alert.sku} para Centro.`, R, false);
+  await form.getByRole('button', { name: 'Crear orden', exact: true }).click();
+  await a.getByText('Orden creada', { exact: false }).first().waitFor();
+  const orderId = (await a.locator('[data-document-id]').getAttribute('data-document-id'))!;
+  await settle(a);
+  await shot(a, '08-compras', 'orden-creada', 'Orden creada: no modifica existencias ni finanzas hasta recibirla.', R, false);
+  const before = await qty(tk, centroId, alert.sku);
+  await a.getByRole('button', { name: 'Recibir ' + orderId, exact: true }).click();
+  await a.getByLabel('Recibir ' + alert.sku, { exact: true }).fill('6');
   await a.getByLabel('Motivo o referencia de entrega', { exact: true }).fill('Evidencia: entrega completa del proveedor');
-  await shot(a, '08-compras', 'recepcion-formulario', `Recepción de la orden #${orderId.slice(-6).toUpperCase()}: cantidades por SKU y motivo.`, R, false);
+  await shot(a, '08-compras', 'recepcion-formulario', 'Recepción de la orden: cantidad recibida y referencia de entrega.', R, false);
   await a.getByRole('button', { name: 'Confirmar recepción', exact: true }).click();
   await a.getByText('Recepción registrada en inventario, compras y finanzas.', { exact: true }).waitFor();
   await settle(a);
   await shot(a, '08-compras', 'recepcion-registrada', 'Recepción registrada en inventario, compras y finanzas.', R, false);
-  const after = await Promise.all(skus.map((sku) => qty(tk, centroId, sku)));
-  const ok = skus.every((_, i) => (after[i] ?? 0) - (before[i] ?? 0) === 6);
+  const after = await qty(tk, centroId, alert.sku);
   await go(a, '/stock');
-  await a.getByLabel('Buscar SKU, código, modelo, talla o color').fill('PB-17');
+  await a.getByLabel('Buscar SKU, código, modelo, talla o color').fill(alert.sku);
   await a.waitForTimeout(900);
-  await shot(a, '06-inventario', 'existencias-tras-recepcion', 'Existencias de Escolar Aula tras recibir la orden.', R, false);
-  functional.push({ id: 'E3', scenario: 'Abastecimiento: alerta → orden → recepción → existencias', result: ok ? 'PASS' : 'FAIL', detail: skus.map((sku, i) => `${sku}: ${before[i]} → ${after[i]}`).join('; ') });
+  await shot(a, '08-compras', 'existencias-actualizadas', `Existencias de ${alert.sku} actualizadas tras la recepción.`, R, false);
+  functional.push({ id: 'E3', scenario: 'Abastecimiento: alerta → orden → recepción → existencias', result: (after ?? 0) - (before ?? 0) === 6 ? 'PASS' : 'FAIL', detail: `${alert.sku} en Centro: ${before} → ${after} (orden #${orderId.slice(-6).toUpperCase()}).` });
 });
 
 // ===== 11 Reportes y PDF =====

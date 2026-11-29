@@ -4,6 +4,9 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { join, relative, resolve, sep } from 'node:path';
 
 const ROOT = resolve(process.argv[2]!);
+// Título y documento principal configurables (auditoría o entrega final).
+const LABEL = process.env.JAFORA_GALLERY_LABEL ?? 'Auditoría';
+const REPORT = existsSync(join(ROOT, 'INFORME-FINAL.md')) ? 'INFORME-FINAL.md' : 'INFORME-AUDITORIA.md';
 type Entry = { file: string; module: string; role: string; viewport: string; description: string; kind?: string };
 const indexed = JSON.parse(readFileSync(join(ROOT, '00-resumen/index.json'), 'utf8')) as Entry[];
 const byFile = new Map<string, Entry>();
@@ -18,6 +21,11 @@ const android = existsSync(join(ROOT, '15-android/android-recorrido.json'))
   ? (JSON.parse(readFileSync(join(ROOT, '15-android/android-recorrido.json'), 'utf8')) as Array<{ file?: string; step: string }>)
   : [];
 for (const a of android) if (a.file) extra['15-android/' + a.file] = a.step;
+// Capturas Android copiadas de una auditoría anterior: se etiquetan explícitamente como HISTÓRICAS.
+const historic = existsSync(join(ROOT, '15-android-historico/android-recorrido.json'))
+  ? (JSON.parse(readFileSync(join(ROOT, '15-android-historico/android-recorrido.json'), 'utf8')) as Array<{ file?: string; step: string }>)
+  : [];
+for (const a of historic) if (a.file) extra['15-android-historico/' + a.file] = 'HISTÓRICO (APK del 29/11 01:34, sin fotografías): ' + a.step;
 const conservar: Record<string, string> = {
   'validacion-campos-vacios.png': 'App nativa: validación de campos vacíos al iniciar sesión.',
   'error-credenciales.png': 'App nativa: mensaje «Correo o contraseña incorrectos» (credencial ficticia mal escrita por la automatización).',
@@ -33,8 +41,8 @@ const rows = files.map((f) => {
   return {
     file: f,
     module: top,
-    role: e?.role ?? (top === '15-android' ? 'Administrador / Vendedor (app nativa)' : top === '16-pdf-generados' ? 'Administrador' : '—'),
-    viewport: e?.viewport ?? (top === '15-android' ? '1080x2400 (emulador)' : top === '16-pdf-generados' ? 'Carta, 100 ppp' : '—'),
+    role: e?.role ?? (top.startsWith('15-android') ? 'Administrador / Vendedor (app nativa)' : top === '16-pdf-generados' ? 'Administrador' : '—'),
+    viewport: e?.viewport ?? (top.startsWith('15-android') ? '1080x2400 (emulador)' : top === '16-pdf-generados' ? 'Carta, 100 ppp' : '—'),
     description: e?.description ?? extra[f] ?? pdfPage ?? 'Captura de verificación.',
     full: f.endsWith('-completa.png'),
   };
@@ -42,7 +50,7 @@ const rows = files.map((f) => {
 rows.sort((a, b) => a.file.localeCompare(b.file, 'es'));
 const modules = [...new Set(rows.map((r) => r.module))];
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-let md = '# Índice de evidencias — Auditoría JAFORA ' + ROOT.split(sep).pop() + '\n\n';
+let md = '# Índice de evidencias — ' + LABEL + ' JAFORA ' + ROOT.split(sep).pop() + '\n\n';
 md += `Total de capturas PNG: **${rows.length}** (de ellas ${rows.filter((r) => r.full).length} de página completa). Datos 100% sintéticos de la demostración local.\n\n`;
 md += 'Abre `galeria.html` para revisar por módulo. Cada fila indica módulo, rol, resolución y la operación mostrada.\n\n';
 for (const m of modules) {
@@ -66,14 +74,14 @@ for (const m of modules) {
 }
 writeFileSync(
   join(ROOT, 'galeria.html'),
-  page('Galerías de la auditoría JAFORA', `<header><b>Auditoría visual JAFORA</b> · ${rows.length} capturas · <a href="INDICE.md">INDICE.md</a> · <a href="INFORME-AUDITORIA.md">INFORME-AUDITORIA.md</a></header><nav>${modules.map((m) => `<a href="${m}/galeria.html">${esc(m)} (${rows.filter((r) => r.module === m).length})</a>`).join('')}</nav>`),
+  page('Galerías — ' + LABEL + ' JAFORA', `<header><b>${esc(LABEL)} JAFORA</b> · ${rows.length} capturas · <a href="INDICE.md">INDICE.md</a> · <a href="${REPORT}">${REPORT}</a></header><nav>${modules.map((m) => `<a href="${m}/galeria.html">${esc(m)} (${rows.filter((r) => r.module === m).length})</a>`).join('')}</nav>`),
 );
 const count = (p: (r: (typeof rows)[number]) => boolean) => rows.filter(p).length;
 const summary = {
   total: rows.length,
-  web: count((r) => !['14-responsive', '15-android', '16-pdf-generados'].includes(r.module)),
+  web: count((r) => !['14-responsive', '16-pdf-generados'].includes(r.module) && !r.module.startsWith('15-android')),
   responsive: count((r) => r.module === '14-responsive'),
-  android: count((r) => r.module === '15-android'),
+  android: count((r) => r.module.startsWith('15-android')),
   pdfPaginas: count((r) => r.module === '16-pdf-generados'),
 };
 writeFileSync(join(ROOT, '00-resumen/conteo-capturas.json'), JSON.stringify(summary, null, 2));
