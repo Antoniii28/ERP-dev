@@ -221,7 +221,7 @@ export const DashboardPage = () => {
               </button>
             )}
             {ws.can('sales.create') && (
-              <Link className="btn btn--primary" to="/pos">
+              <Link className="btn btn--primary hide-phone" to="/pos">
                 <Icon name="plus" /> Nueva venta
               </Link>
             )}
@@ -295,7 +295,7 @@ export const DashboardPage = () => {
             </div>
           </section>
 
-          <div className="split split--wide-aside" style={{ gridTemplateColumns: 'minmax(0,1fr) 380px' }}>
+          <div className="split split--dash">
             <Card
               title="Ventas netas por día"
               subtitle="Descontando devoluciones · pasa el cursor sobre una barra para ver el detalle"

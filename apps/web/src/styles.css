@@ -2398,3 +2398,21 @@ details.disclosure > div {
     min-height: 44px;
   }
 }
+
+/* Cuadrículas específicas con su propio punto de corte (después de las reglas genéricas). */
+.split--dash { grid-template-columns: minmax(0, 1fr) 380px; }
+.split--catalog { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+.split--reports { grid-template-columns: 260px minmax(0, 1fr); }
+.seg button { white-space: nowrap; }
+@media (max-width: 900px) {
+  .split--dash,
+  .split--catalog,
+  .split--reports { grid-template-columns: 1fr; }
+  .split--reports .list { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .split--reports .list__item { flex: 0 0 auto; width: 220px; border-bottom: 0; border-right: 1px solid var(--border); }
+  .split--catalog .sticky-aside { position: static; }
+}
+
+@media (max-width: 760px) {
+  .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; }
+}

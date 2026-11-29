@@ -246,7 +246,7 @@ export const ReportsPage = () => {
         </div>
       </div>
 
-      <div className="split" style={{ gridTemplateColumns: '260px minmax(0,1fr)' }}>
+      <div className="split split--reports">
         <div className="card" role="radiogroup" aria-label="Contenido del PDF">
           <div className="card__head" style={{ minHeight: 40 }}>
             <h2>Tipo de reporte</h2>

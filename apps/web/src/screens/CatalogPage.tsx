@@ -164,7 +164,7 @@ export const CatalogPage = () => {
         }
       />
       {error && <Alert tone="error" action={<button className="btn btn--sm" onClick={() => void load()}>Reintentar</button>}>{error}</Alert>}
-      <div className="split split--wide-aside" style={{ gridTemplateColumns: selected ? 'minmax(0,0.9fr) minmax(0,1.1fr)' : undefined }}>
+      <div className={'split ' + (selected ? 'split--catalog' : 'split--wide-aside')}>
         <div className="card">
           <div className="card__head" style={{ flexWrap: 'wrap' }}>
             <div className="toolbar" style={{ flex: 1 }}>
