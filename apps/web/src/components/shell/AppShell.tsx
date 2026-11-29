@@ -201,7 +201,7 @@ const BottomNav = ({ onMore }: { onMore: () => void }) => {
           {i.label}
         </NavLink>
       ))}
-      <button onClick={onMore} aria-label="Abrir navegación">
+      <button onClick={onMore} aria-label="Más opciones">
         <Icon name="menu" />
         Más
       </button>

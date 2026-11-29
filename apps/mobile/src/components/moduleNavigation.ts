@@ -1,67 +1,34 @@
 import type { MobileUser } from '../lib/api';
-export const mobileModules = [
+
+/** Navegación móvil por tareas: pestañas inferiores (Principal) y la sección «Más». */
+export type MobileModule = {
+  key: 'home' | 'sell' | 'catalog' | 'sales' | 'more' | 'customers' | 'purchases' | 'suppliers' | 'reports' | 'profile';
+  name: string;
+  group: 'Principal' | 'Más';
+  detail: string;
+  icon: string;
+  permissions: readonly string[] | null;
+};
+export const mobileModules: readonly MobileModule[] = [
+  { key: 'home', name: 'Inicio', group: 'Principal', detail: 'Resumen del negocio y alertas', icon: '⌂', permissions: null },
+  { key: 'sell', name: 'Vender', group: 'Principal', detail: 'Venta rápida por talla y color', icon: '＋', permissions: ['sales.create'] },
   {
-    name: 'Calzado y variantes',
-    group: 'Operación de tienda',
-    detail: 'Modelos, tallas, colores y precios',
-    permission: 'products.read',
+    key: 'catalog',
+    name: 'Calzado',
+    group: 'Principal',
+    detail: 'Modelos, tallas y existencias por sucursal',
+    icon: '▦',
+    permissions: ['products.read', 'inventory.read', 'sales.create'],
   },
-  {
-    name: 'Existencias por sucursal',
-    group: 'Operación de tienda',
-    detail: 'Stock y alertas por ubicación',
-    permission: 'inventory.read',
-  },
-  {
-    name: 'Ventas',
-    group: 'Operación de tienda',
-    detail: 'Consulta de ventas y devoluciones',
-    permission: 'sales.read',
-  },
-  {
-    name: 'Clientes',
-    group: 'Contactos y compras',
-    detail: 'Directorio de clientes',
-    permission: 'customers.read',
-  },
-  {
-    name: 'Compras',
-    group: 'Contactos y compras',
-    detail: 'Historial de mercancía recibida',
-    permission: 'purchases.read',
-  },
-  {
-    name: 'Proveedores',
-    group: 'Contactos y compras',
-    detail: 'Directorio de proveedores',
-    permission: 'suppliers.read',
-  },
-  {
-    name: 'Usuarios',
-    group: 'Administración',
-    detail: 'Usuarios autorizados de tu empresa',
-    permission: 'users.read',
-  },
-  {
-    name: 'Empresas',
-    group: 'Administración',
-    detail: 'Empresas autorizadas',
-    permission: 'companies.read',
-  },
-  {
-    name: 'Productos',
-    group: 'Compatibilidad',
-    detail: 'Productos anteriores',
-    permission: 'products.read',
-  },
-  {
-    name: 'Inventario',
-    group: 'Compatibilidad',
-    detail: 'Stock de productos anteriores',
-    permission: 'inventory.read',
-  },
-] as const;
+  { key: 'sales', name: 'Ventas', group: 'Principal', detail: 'Tickets del día y del periodo', icon: '≡', permissions: ['sales.read'] },
+  { key: 'more', name: 'Más', group: 'Principal', detail: 'Clientes, compras, reportes y perfil', icon: '⋯', permissions: null },
+  { key: 'customers', name: 'Clientes', group: 'Más', detail: 'Directorio de clientes', icon: '☺', permissions: ['customers.read'] },
+  { key: 'purchases', name: 'Compras', group: 'Más', detail: 'Mercancía recibida y órdenes', icon: '⇩', permissions: ['purchases.read'] },
+  { key: 'suppliers', name: 'Proveedores', group: 'Más', detail: 'Directorio de proveedores', icon: '⌂', permissions: ['suppliers.read'] },
+  { key: 'reports', name: 'Reportes', group: 'Más', detail: 'Totales por periodo y sucursal', icon: '▤', permissions: ['reports.read'] },
+  { key: 'profile', name: 'Mi cuenta', group: 'Más', detail: 'Sesión, permisos y conexión', icon: '◉', permissions: null },
+];
 export const modulesFor = (user: MobileUser) => {
   const p = new Set(user.roles.flatMap((r) => r.permissions));
-  return mobileModules.filter((m) => p.has('*') || p.has(m.permission));
+  return mobileModules.filter((m) => !m.permissions || p.has('*') || m.permissions.some((x) => p.has(x)));
 };

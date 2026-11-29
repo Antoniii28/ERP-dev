@@ -513,11 +513,10 @@ export const PosPage = () => {
           <Loading label="Cargando artículos de la sucursal…" />
         ) : visible.length ? (
           <>
-            <div className="model-grid" role="list">
+            <div className="model-grid">
               {visible.map((g) => (
                 <button
                   key={g.key}
-                  role="listitem"
                   className={'model-tile' + (g.stock <= 0 ? ' model-tile--out' : '')}
                   aria-pressed={selected === g.key}
                   aria-label={g.legacy ? 'Agregar ' + g.items[0]!.sku : undefined}
@@ -858,7 +857,7 @@ const QuickCustomer = ({ onClose, onCreated }: { onClose: () => void; onCreated:
         }}
       >
         <label className="field">
-          Nombre completo<span className="field__req">*</span>
+          <span>Nombre completo<span className="field__req" aria-hidden="true" /></span>
           <input required minLength={2} maxLength={160} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <div className="form-grid form-grid--2">

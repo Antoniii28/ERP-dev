@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // Captura visual reproducible de la demo sintética local (no usa datos reales).
 // Uso: npx tsx scripts/ux-capture.ts <carpeta-salida> [rutas separadas por coma] [anchos WxH separados por coma]
 // Variables: UX_ROLE=Vendedor | UX_BRANCH=<índice de sucursal> | UX_FULL=1 (página completa).

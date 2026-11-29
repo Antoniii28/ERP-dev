@@ -210,7 +210,7 @@ export const overview = wrap(async (req, res) => {
       : null;
   const base = { ...scope.filter } as Record<string, unknown>;
   delete base.createdAt;
-  const [salesTrend, cashTrend, previousSales, openOrders] = await Promise.all([
+  const [salesTrend, cashTrend, previousSales, openOrders, openFollowups] = await Promise.all([
     SaleModel.aggregate<{ _id: string; total: number; count: number }>([
       { $match: { ...scope.filter, status: 'completed' } },
       { $group: { _id: day, total: { $sum: netSale }, count: { $sum: 1 } } },
@@ -233,6 +233,7 @@ export const overview = wrap(async (req, res) => {
         ])
       : Promise.resolve([]),
     PurchaseOrderModel.countDocuments({ ...base, status: { $in: ['ordered', 'partial'] } }),
+    CrmInteractionModel.countDocuments({ ...(scope.companyId ? { companyId: scope.companyId } : {}), status: 'open' }),
   ]);
   const round = (n: number) => Math.round(n * 100) / 100;
   const salesCount = salesTrend.reduce((a, d) => a + d.count, 0);
@@ -255,6 +256,7 @@ export const overview = wrap(async (req, res) => {
         previousSalesTotal: previous ? round(previousSales[0]?.total ?? 0) : null,
         previousSalesCount: previous ? (previousSales[0]?.count ?? 0) : null,
         openOrders,
+        openFollowups,
       },
       trend: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
       byBranch: report.byBranch,

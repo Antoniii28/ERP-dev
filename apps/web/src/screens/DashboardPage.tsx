@@ -32,6 +32,7 @@ type Overview = {
     expense: number;
     balance: number;
     openOrders: number;
+    openFollowups?: number;
   };
   trend: Array<{ date: string; sales: number; count: number; income: number; expense: number }>;
   byBranch: Array<{ branchId: string; name: string; sales: number; salesTotal: number }>;
@@ -172,6 +173,14 @@ export const DashboardPage = () => {
           sub: 'Diferencia de ' + money(data.summary.expense - data.summary.income) + '. Incluye compras de mercancía.',
           to: '/finance',
           action: 'Ver finanzas',
+        },
+        ws.can('crm.read') && (data.summary.openFollowups ?? 0) > 0 && {
+          tone: 'info' as const,
+          icon: 'users' as const,
+          title: data.summary.openFollowups + ' seguimientos de clientes abiertos',
+          sub: 'Llamadas, apartados o pendientes registrados con clientes.',
+          to: '/crm',
+          action: 'Atender',
         },
         data.summary.salesCount === 0 && {
           tone: 'info' as const,

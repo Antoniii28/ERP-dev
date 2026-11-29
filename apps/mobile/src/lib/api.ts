@@ -296,3 +296,25 @@ export const can = (user: MobileUser, permission: string) => {
   const permissions = permissionsFor(user);
   return permissions.has('*') || permissions.has(permission);
 };
+
+/** Escritura autenticada con la misma renovación de sesión que las consultas. */
+export const apiPost = async <T>(path: string, body: unknown): Promise<T> => {
+  const epoch = sessionEpoch;
+  const response = await authorizedRequest(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  try {
+    const envelope = await parse<T>(response);
+    assertEpoch(epoch);
+    return envelope.data;
+  } catch (error) {
+    assertEpoch(epoch);
+    throw error;
+  }
+};
+
+/** Clave de idempotencia para reintentos seguros (no es un secreto). */
+export const operationKey = () =>
+  'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);

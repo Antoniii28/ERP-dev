@@ -330,7 +330,7 @@ export const TradeDetail = ({
       }
     >
       <div className="row row--between">
-        <StatusBadge status={doc.status} />
+        <StatusBadge status={kind === 'purchase' && doc.status === 'completed' ? 'received' : doc.status} />
         <span className="mono small muted">{doc._id}</span>
       </div>
       <dl className="dl">
@@ -415,7 +415,7 @@ export const TradeDetail = ({
             </div>
           )}
           <label className="field">
-            Motivo<span className="field__req">*</span>
+            <span>Motivo<span className="field__req" aria-hidden="true" /></span>
             <input required minLength={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ej. talla incorrecta, error de captura…" />
           </label>
           {error && <Alert tone="error">{error}</Alert>}

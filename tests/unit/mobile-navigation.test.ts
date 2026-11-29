@@ -9,11 +9,19 @@ const user = (permissions: string[]): MobileUser => ({
   roles: [{ name: 'Synthetic', permissions }],
 });
 it('prioritizes store tasks and excludes administration and buying from a seller without those permissions', () => {
-  const modules = modulesFor(user(['sales.read', 'inventory.read']));
-  expect(modules.map((m) => m.name)).toEqual(['Existencias por sucursal', 'Ventas', 'Inventario']);
-  expect(modules.some((m) => m.group === 'Administración')).toBe(false);
+  const modules = modulesFor(user(['sales.read', 'sales.create', 'inventory.read']));
+  expect(modules.filter((m) => m.group === 'Principal').map((m) => m.name)).toEqual([
+    'Inicio',
+    'Vender',
+    'Calzado',
+    'Ventas',
+    'Más',
+  ]);
+  expect(modules.some((m) => ['Compras', 'Proveedores', 'Clientes', 'Reportes'].includes(m.name))).toBe(false);
 });
-it('keeps compatibility modules for authorized users without granting implicit access', () => {
-  expect(modulesFor(user([]))).toEqual([]);
+it('does not grant write or module access implicitly', () => {
+  // Sin permisos solo quedan Inicio, Más y Mi cuenta (sin datos de negocio).
+  expect(modulesFor(user([])).map((m) => m.key)).toEqual(['home', 'more', 'profile']);
+  expect(modulesFor(user(['inventory.read'])).some((m) => m.key === 'sell')).toBe(false);
   expect(modulesFor(user(['*']))).toEqual(mobileModules);
 });

@@ -1,4 +1,5 @@
 @import './theme/tokens.css';
+@import './theme/compat.css';
 
 /* ========== Base ========== */
 *,
@@ -212,7 +213,8 @@ textarea::placeholder {
   color: var(--text);
   min-height: var(--control-h);
 }
-.field__req {
+.field__req::after {
+  content: '*';
   color: var(--danger);
   margin-left: 2px;
 }
@@ -658,6 +660,7 @@ kbd {
   }
 }
 .toast-region {
+  pointer-events: none;
   position: fixed;
   right: var(--s-4);
   bottom: var(--s-4);
@@ -667,6 +670,7 @@ kbd {
   max-width: min(420px, calc(100vw - 32px));
 }
 .toast {
+  pointer-events: auto;
   display: flex;
   gap: 10px;
   align-items: flex-start;
@@ -829,7 +833,7 @@ kbd {
 /* ========== KPI ========== */
 .kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 0;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -2383,4 +2387,14 @@ details.disclosure > div {
   .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   .chip { flex: none; }
   .model-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); }
+}
+@media (pointer: coarse) {
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 22px;
+    height: 22px;
+  }
+  .field--check {
+    min-height: 44px;
+  }
 }

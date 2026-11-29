@@ -1,19 +1,31 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-type Choice = { _id: string; name: string };
-type Branch = Choice & { companyId: string };
-type Balance = {
-  productId: string;
-  variantId?: string;
-  sku: string;
-  label: string;
-  quantity: number;
-  minStock: number;
-  isActive: boolean;
-};
+import { useWorkspace } from '../auth/WorkspaceContext';
+import {
+  Alert,
+  Badge,
+  Drawer,
+  Empty,
+  Icon,
+  NoAccess,
+  PageHead,
+  Pager,
+  SearchInput,
+  SkeletonRows,
+  StockPill,
+  dateTime,
+  errorText,
+  number,
+  useDebounced,
+  useToast,
+} from '../components/ui';
+import type { StockItem } from './PosPage';
+
 type Movement = {
   _id: string;
   sku: string;
+  label: string;
   type: string;
   quantity: number;
   before: number;
@@ -23,455 +35,443 @@ type Movement = {
   actorId: { username: string } | null;
 };
 type Page<T> = { items: T[]; total: number; page: number; limit: number };
+const movementLabels: Record<string, string> = {
+  adjustment: 'Ajuste',
+  transfer_in: 'Transferencia recibida',
+  transfer_out: 'Transferencia enviada',
+  purchase: 'Compra',
+  sale: 'Venta',
+  sale_return: 'Devolución de venta',
+  sale_cancel: 'Venta cancelada',
+  purchase_cancel: 'Compra cancelada',
+};
+type Filter = 'all' | 'low' | 'out' | 'ok';
+
 export const StockPage = () => {
-  const { api, user } = useAuth();
-  const permissions = user?.roles.flatMap((r) => r.permissions) ?? [];
-  const can = (p: string) => permissions.includes('*') || permissions.includes(p);
-  const read = can('inventory.read'),
-    update = can('inventory.update'),
-    transfer = can('inventory.transfer');
-  const enabled = read || update || transfer;
-  const [companies, setCompanies] = useState<Choice[]>([]),
-    [branches, setBranches] = useState<Branch[]>([]);
-  const [company, setCompany] = useState(user?.companyId ?? ''),
-    [branch, setBranch] = useState('');
-  const [q, setQ] = useState(''),
-    [page, setPage] = useState(1),
-    [data, setData] = useState<Page<Balance>>({ items: [], total: 0, page: 1, limit: 25 });
-  const [movements, setMovements] = useState<Page<Movement>>({
-      items: [],
-      total: 0,
-      page: 1,
-      limit: 25,
-    }),
-    [movementPage, setMovementPage] = useState(1);
-  const [selected, setSelected] = useState<Balance | null>(null),
-    [mode, setMode] = useState('delta'),
-    [quantity, setQuantity] = useState(''),
-    [reason, setReason] = useState(''),
-    [destination, setDestination] = useState('');
-  const [error, setError] = useState(''),
-    [success, setSuccess] = useState(''),
-    [loading, setLoading] = useState(false),
-    [saving, setSaving] = useState(false);
-  const key = useRef<string | null>(null),
-    generation = useRef(0);
+  const { api } = useAuth();
+  const ws = useWorkspace();
+  const toast = useToast();
+  const [params] = useSearchParams();
+  const read = ws.can('inventory.read'),
+    update = ws.can('inventory.update'),
+    transfer = ws.can('inventory.transfer');
+  const [branch, setBranch] = useState(ws.branchId);
   useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    api<{ companies: Choice[]; branches: Branch[] }>('/operations/lookups')
-      .then((result) => {
-        if (active) {
-          setCompanies(result.companies);
-          setBranches(result.branches);
-        }
-      })
-      .catch((e) => {
-        if (active)
-          setError(e instanceof Error ? e.message : 'No se pudieron cargar las sucursales');
-      });
-    return () => {
-      active = false;
-    };
-  }, [api, enabled]);
+    if (ws.branchId) setBranch(ws.branchId);
+    else if (!branch && ws.branches.length) setBranch(ws.branches[0]!._id);
+  }, [ws.branchId, ws.branches, branch]);
+  const [tab, setTab] = useState<'stock' | 'ledger'>('stock');
+  const [q, setQ] = useState('');
+  const query = useDebounced(q, 250);
+  const [filter, setFilter] = useState<Filter>(params.get('estado') === 'bajo' ? 'low' : 'all');
+  const [rows, setRows] = useState<StockItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [ledger, setLedger] = useState<Page<Movement>>({ items: [], total: 0, page: 1, limit: 25 });
+  const [ledgerPage, setLedgerPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [moving, setMoving] = useState<StockItem | null>(null);
+  const generation = useRef(0);
+
   const load = useCallback(async () => {
-    const current = ++generation.current;
-    if (!company || !branch) {
-      setLoading(false);
-      setData({ items: [], total: 0, page: 1, limit: 25 });
-      setMovements({ items: [], total: 0, page: 1, limit: 25 });
-      return;
-    }
+    if (!ws.companyId || !branch) return;
+    const id = ++generation.current;
     setLoading(true);
-    setData({ items: [], total: 0, page, limit: 25 });
-    setMovements({ items: [], total: 0, page: movementPage, limit: 25 });
     setError('');
     try {
-      const query = new URLSearchParams({
-        companyId: company,
-        branchId: branch,
-        q,
-        page: String(page),
-        limit: '25',
-      });
-      const ledgerQuery = new URLSearchParams({
-        companyId: company,
-        branchId: branch,
-        page: String(movementPage),
-        limit: '25',
-      });
-      const [balances, ledger] = await Promise.all([
-        api<Page<Balance>>('/stock/balances?' + query),
-        read
-          ? api<Page<Movement>>('/stock/movements?' + ledgerQuery)
-          : Promise.resolve({ items: [], total: 0, page: 1, limit: 25 }),
-      ]);
-      if (current === generation.current) {
-        setData(balances);
-        setMovements(ledger);
+      const all: StockItem[] = [];
+      for (let p = 1; p <= 10; p++) {
+        const data = await api<Page<StockItem>>(
+          '/stock/balances?' + new URLSearchParams({ companyId: ws.companyId, branchId: branch, q: query, page: String(p), limit: '100' }),
+        );
+        all.push(...data.items);
+        if (p * 100 >= data.total) break;
       }
+      if (id === generation.current) setRows(all);
     } catch (e) {
-      if (current === generation.current)
-        setError(e instanceof Error ? e.message : 'No se pudo cargar el inventario');
+      if (id === generation.current) setError(errorText(e, 'No se pudo cargar el inventario.'));
     } finally {
-      if (current === generation.current) setLoading(false);
+      if (id === generation.current) setLoading(false);
     }
-  }, [api, company, branch, q, page, movementPage, read]);
-  useEffect(() => {
-    if (enabled) void load();
-  }, [load, enabled]);
-  const clear = () => {
-    setSelected(null);
-    setQuantity('');
-    setReason('');
-    setDestination('');
-    key.current = null;
-  };
-  const change = () => {
-    key.current = null;
-    setSuccess('');
-  };
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!selected || saving) return;
-    setSaving(true);
-    setError('');
-    setSuccess('');
-    key.current ??= crypto.randomUUID();
-    const reference = selected.variantId
-      ? { variantId: selected.variantId }
-      : { productId: selected.productId };
-    const body = {
-      companyId: company,
-      ...reference,
-      quantity: Number(quantity),
-      reason,
-      idempotencyKey: key.current,
-      ...(mode === 'transfer'
-        ? { fromBranchId: branch, toBranchId: destination }
-        : {
-            branchId: branch,
-            mode,
-            ...(mode === 'absolute' ? { expectedQuantity: selected.quantity } : {}),
-          }),
-    };
+  }, [api, ws.companyId, branch, query]);
+  const loadLedger = useCallback(async () => {
+    if (!ws.companyId || !branch || !read) return;
     try {
-      await api(mode === 'transfer' ? '/stock/transfers' : '/stock/adjustments', {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
-      clear();
-      setSuccess('Movimiento registrado y existencias actualizadas');
-      await load();
+      setLedger(
+        await api<Page<Movement>>(
+          '/stock/movements?' + new URLSearchParams({ companyId: ws.companyId, branchId: branch, page: String(ledgerPage), limit: '25' }),
+        ),
+      );
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo registrar el movimiento');
-    } finally {
-      setSaving(false);
+      setError(errorText(e, 'No se pudo cargar el historial.'));
     }
-  };
-  if (!enabled)
-    return (
-      <section className="panel">
-        <h1>Inventario por sucursal</h1>
-        <p>No tienes permisos para este módulo.</p>
-      </section>
-    );
+  }, [api, ws.companyId, branch, ledgerPage, read]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  useEffect(() => {
+    void loadLedger();
+  }, [loadLedger]);
+  useEffect(() => setPage(1), [query, filter, branch]);
+
+  const status = (r: StockItem): Filter => (r.quantity <= 0 ? 'out' : r.quantity <= r.minStock ? 'low' : 'ok');
+  const visible = useMemo(() => rows.filter((r) => filter === 'all' || status(r) === filter || (filter === 'low' && status(r) === 'out')), [rows, filter]);
+  const counts = useMemo(
+    () => ({
+      units: rows.reduce((s, r) => s + Math.max(0, r.quantity), 0),
+      low: rows.filter((r) => r.isActive && status(r) === 'low').length,
+      out: rows.filter((r) => r.isActive && status(r) === 'out').length,
+    }),
+    [rows],
+  );
+  const pageSize = 25;
+  const pageRows = visible.slice((page - 1) * pageSize, page * pageSize);
+
+  if (!read && !update && !transfer) return <NoAccess title="Existencias" />;
+  const branchName = ws.branches.find((b) => b._id === branch)?.name ?? '';
   return (
-    <div className="catalog-page">
-      <header className="page-heading">
-        <div>
-          <h1>Inventario por sucursal</h1>
-          <p>Existencias por talla y color, conteos y transferencias con trazabilidad.</p>
-        </div>
-      </header>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {success && <p role="status">{success}</p>}
-      <section className="panel">
-        <div className="form-grid">
-          <label>
-            Empresa
-            <select
-              value={company}
-              disabled={saving}
-              onChange={(e) => {
-                setCompany(e.target.value);
-                setBranch('');
-                setPage(1);
-                setMovementPage(1);
-                clear();
-              }}
-            >
-              <option value="">Selecciona empresa</option>
-              {companies.map((c) => (
-                <option key={c._id} value={c._id}>
-                  {c.name}
+    <div className="page">
+      <PageHead
+        title="Existencias"
+        description="Pares disponibles por sucursal, ajustes, conteos y transferencias con trazabilidad."
+        actions={
+          <label className="row" style={{ gap: 6 }}>
+            <span className="small strong text-2">Sucursal</span>
+            <select aria-label="Sucursal" value={branch} onChange={(e) => setBranch(e.target.value)} style={{ width: 200 }}>
+              {!branch && <option value="">Selecciona sucursal</option>}
+              {ws.branches.map((b) => (
+                <option key={b._id} value={b._id}>
+                  {b.name}
                 </option>
               ))}
             </select>
           </label>
-          <label>
-            Sucursal
-            <select
-              value={branch}
-              disabled={!company || saving}
-              onChange={(e) => {
-                setBranch(e.target.value);
-                setPage(1);
-                setMovementPage(1);
-                clear();
-              }}
-            >
-              <option value="">Selecciona sucursal</option>
-              {branches
-                .filter((b) => b.companyId === company)
-                .map((b) => (
-                  <option key={b._id} value={b._id}>
-                    {b.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label>
-            Buscar SKU, código o calzado
-            <input
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setPage(1);
-              }}
-            />
-          </label>
+        }
+      />
+      <section className="kpis" aria-label={'Resumen de ' + branchName}>
+        <div className="kpi">
+          <span className="kpi__label">Pares en {branchName || 'sucursal'}</span>
+          <span className="kpi__value">{number(counts.units)}</span>
         </div>
-        <button type="button" disabled={loading || !branch} onClick={() => void load()}>
-          Actualizar existencias
+        <div className="kpi">
+          <span className="kpi__label">Variantes registradas</span>
+          <span className="kpi__value">{number(rows.length)}</span>
+        </div>
+        <button className="kpi" style={{ textAlign: 'left', border: 0, borderRight: '1px solid var(--border)', background: filter === 'low' ? 'var(--warning-bg)' : 'none' }} onClick={() => { setFilter('low'); setTab('stock'); }}>
+          <span className="kpi__label">En o bajo mínimo</span>
+          <span className="kpi__value" style={{ color: 'var(--warning)' }}>{number(counts.low + counts.out)}</span>
+          <span className="kpi__meta">Ver lista de reposición</span>
+        </button>
+        <button className="kpi" style={{ textAlign: 'left', border: 0, background: filter === 'out' ? 'var(--danger-bg)' : 'none' }} onClick={() => { setFilter('out'); setTab('stock'); }}>
+          <span className="kpi__label">Agotadas</span>
+          <span className="kpi__value" style={{ color: 'var(--danger)' }}>{number(counts.out)}</span>
+          <span className="kpi__meta">Sin pares en esta sucursal</span>
         </button>
       </section>
-      {loading && <p role="status">Cargando inventario…</p>}
-      {selected && (
-        <section className="panel">
-          <h2>Registrar movimiento</h2>
-          <p>
-            {selected.sku} · {selected.label} · Existencia consultada: {selected.quantity}
-          </p>
-          <form className="form-grid" onSubmit={(e) => void submit(e)}>
-            <label>
-              Operación
-              <select
-                value={mode}
-                disabled={saving}
-                onChange={(e) => {
-                  setMode(e.target.value);
-                  setQuantity('');
-                  change();
-                }}
-              >
-                {update && (
-                  <>
-                    <option value="delta">Entrada o salida</option>
-                    <option value="absolute">Conteo físico</option>
-                  </>
-                )}
-                {transfer && <option value="transfer">Transferencia</option>}
-              </select>
-            </label>
-            <label>
-              {mode === 'delta'
-                ? 'Cantidad (+ entrada / - salida)'
-                : mode === 'absolute'
-                  ? 'Existencia contada'
-                  : 'Pares a transferir'}
-              <input
-                type="number"
-                required
-                step="1"
-                min={mode === 'delta' ? undefined : mode === 'absolute' ? 0 : 1}
-                max={mode === 'absolute' ? 1000000000 : 1000000}
-                value={quantity}
-                disabled={saving}
-                onChange={(e) => {
-                  setQuantity(e.target.value);
-                  change();
-                }}
-              />
-            </label>
-            {mode === 'transfer' && (
-              <label>
-                Sucursal destino
-                <select
-                  required
-                  value={destination}
-                  disabled={saving}
-                  onChange={(e) => {
-                    setDestination(e.target.value);
-                    change();
-                  }}
-                >
-                  <option value="">Selecciona destino</option>
-                  {branches
-                    .filter((b) => b.companyId === company && b._id !== branch)
-                    .map((b) => (
-                      <option key={b._id} value={b._id}>
-                        {b.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            )}
-            <label>
-              Motivo
-              <input
-                required
-                minLength={3}
-                maxLength={500}
-                value={reason}
-                disabled={saving}
-                onChange={(e) => {
-                  setReason(e.target.value);
-                  change();
-                }}
-              />
-            </label>
-            {mode === 'absolute' && (
-              <p>
-                El conteo se rechazará si otra operación cambió el saldo consultado. Actualiza las
-                existencias y vuelve a seleccionar el artículo.
-              </p>
-            )}
-            <div className="form-actions">
-              <button disabled={saving} type="submit">
-                {saving ? 'Guardando…' : 'Registrar movimiento'}
+      {error && <Alert tone="error" action={<button className="btn btn--sm" onClick={() => void load()}>Reintentar</button>}>{error}</Alert>}
+      <div className="card">
+        <div className="card__head" style={{ flexWrap: 'wrap', paddingBottom: 0, borderBottom: 0 }}>
+          <div className="tabs" role="tablist" style={{ flex: 1, borderBottom: 0 }}>
+            <button role="tab" aria-selected={tab === 'stock'} onClick={() => setTab('stock')}>
+              Existencias <span className="tab-count">{rows.length}</span>
+            </button>
+            {read && (
+              <button role="tab" aria-selected={tab === 'ledger'} onClick={() => setTab('ledger')}>
+                Movimientos <span className="tab-count">{ledger.total}</span>
               </button>
-              <button disabled={saving} type="button" onClick={clear}>
-                Cancelar
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
-      <section className="panel">
-        <h2>Existencias</h2>
-        <p>
-          {data.total} artículos · Los inactivos conservan su saldo. Desliza la tabla en pantallas
-          pequeñas.
-        </p>
-        <div
-          className="catalog-table-wrap"
-          role="region"
-          aria-label="Existencias por sucursal"
-          tabIndex={0}
-        >
-          <table>
-            <thead>
-              <tr>
-                <th>SKU</th>
-                <th>Calzado</th>
-                <th>Existencia</th>
-                <th>Mínimo</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((row) => (
-                <tr key={row.variantId ?? row.productId}>
-                  <td>{row.sku}</td>
-                  <td>{row.label}</td>
-                  <td>
-                    {row.quantity}
-                    {row.quantity < row.minStock ? ' · Stock bajo' : ''}
-                  </td>
-                  <td>{row.minStock}</td>
-                  <td>{row.isActive ? 'Activo' : 'Inactivo'}</td>
-                  <td>
-                    {(update || transfer) && row.isActive && (
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => {
-                          clear();
-                          setSelected(row);
-                          setMode(update ? 'delta' : 'transfer');
-                          setError('');
-                          setSuccess('');
-                        }}
-                      >
-                        Mover {row.sku}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!loading && !data.items.length && (
-          <p>{branch ? 'Sin coincidencias' : 'Selecciona empresa y sucursal'}</p>
-        )}
-        <button disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>
-          Anterior
-        </button>
-        <span> Página {page} </span>
-        <button disabled={page * 25 >= data.total || loading} onClick={() => setPage((p) => p + 1)}>
-          Siguiente
-        </button>
-      </section>
-      {read && (
-        <section className="panel">
-          <h2>Historial de movimientos</h2>
-          <div
-            className="catalog-table-wrap"
-            role="region"
-            aria-label="Historial de inventario"
-            tabIndex={0}
-          >
-            <table>
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>SKU</th>
-                  <th>Tipo</th>
-                  <th>Cambio</th>
-                  <th>Antes → después</th>
-                  <th>Responsable</th>
-                  <th>Motivo</th>
-                </tr>
-              </thead>
-              <tbody>
-                {movements.items.map((m) => (
-                  <tr key={m._id}>
-                    <td>{new Date(m.createdAt).toLocaleString('es-MX')}</td>
-                    <td>{m.sku}</td>
-                    <td>{m.type}</td>
-                    <td>{m.quantity}</td>
-                    <td>
-                      {m.before} → {m.after}
-                    </td>
-                    <td>{m.actorId?.username ?? 'Usuario no disponible'}</td>
-                    <td>{m.reason}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            )}
           </div>
-          <button
-            disabled={movementPage <= 1 || loading}
-            onClick={() => setMovementPage((p) => p - 1)}
-          >
-            Movimientos anteriores
-          </button>
-          <span> Página {movementPage} </span>
-          <button
-            disabled={movementPage * 25 >= movements.total || loading}
-            onClick={() => setMovementPage((p) => p + 1)}
-          >
-            Más movimientos
-          </button>
-        </section>
+        </div>
+        {tab === 'stock' ? (
+          <>
+            <div className="card__head" style={{ flexWrap: 'wrap' }}>
+              <div className="toolbar" style={{ flex: 1 }}>
+                <SearchInput value={q} onChange={setQ} label="Buscar SKU, código, modelo, talla o color" placeholder="Buscar SKU, modelo, marca o código…" />
+                <div className="seg" role="group" aria-label="Estado de existencia">
+                  {([
+                    ['all', 'Todas'],
+                    ['ok', 'Disponibles'],
+                    ['low', 'Por reponer'],
+                    ['out', 'Agotadas'],
+                  ] as const).map(([k, label]) => (
+                    <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            {loading && !rows.length ? (
+              <SkeletonRows rows={8} />
+            ) : pageRows.length ? (
+              <div className="table-wrap" role="region" aria-label="Existencias de la sucursal" tabIndex={0}>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Artículo</th>
+                      <th>Talla</th>
+                      <th>Color</th>
+                      <th className="hide-phone">SKU</th>
+                      <th className="num">Existencia</th>
+                      <th className="num">Mínimo</th>
+                      <th>Estado</th>
+                      {(update || transfer) && <th className="actions"><span className="sr-only">Acciones</span></th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pageRows.map((r) => {
+                      const s = status(r);
+                      return (
+                        <tr key={r.variantId ?? r.productId}>
+                          <td>
+                            <span className="table__primary">{r.productName ?? r.label}</span>
+                            {r.brand && <span className="table__sub">{r.brand}</span>}
+                          </td>
+                          <td>{r.size ?? '—'}</td>
+                          <td>{r.color ?? '—'}</td>
+                          <td className="mono hide-phone">{r.sku}</td>
+                          <td className="num">
+                            <StockPill quantity={r.quantity} min={r.minStock} />
+                          </td>
+                          <td className="num muted">{r.minStock}</td>
+                          <td>
+                            {!r.isActive ? (
+                              <Badge>Inactivo</Badge>
+                            ) : s === 'out' ? (
+                              <Badge tone="danger">Agotado</Badge>
+                            ) : s === 'low' ? (
+                              <Badge tone="warning">Reponer</Badge>
+                            ) : (
+                              <Badge tone="success">Disponible</Badge>
+                            )}
+                          </td>
+                          {(update || transfer) && (
+                            <td className="actions">
+                              <button className="btn btn--sm" onClick={() => setMoving(r)} aria-label={'Mover ' + r.sku}>
+                                <Icon name="transfer" /> Mover
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <Empty icon="boxes" title={q || filter !== 'all' ? 'Nada coincide con el filtro' : 'Sin existencias registradas en esta sucursal'}>
+                {filter === 'low' ? '¡Bien! No hay artículos por reponer.' : 'Registra una compra recibida para dar entrada a la mercancía.'}
+              </Empty>
+            )}
+            {visible.length > pageSize && (
+              <div className="card__foot">
+                <Pager page={page} pageSize={pageSize} total={visible.length} onPage={setPage} noun="artículos" />
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {ledger.items.length ? (
+              <div className="table-wrap" role="region" aria-label="Historial de inventario" tabIndex={0} style={{ borderTop: '1px solid var(--border)' }}>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Artículo</th>
+                      <th>Tipo</th>
+                      <th className="num">Cambio</th>
+                      <th className="num">Saldo</th>
+                      <th>Motivo</th>
+                      <th>Usuario</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ledger.items.map((m) => (
+                      <tr key={m._id}>
+                        <td className="nowrap">{dateTime(m.createdAt)}</td>
+                        <td>
+                          <span className="table__primary">{m.label}</span>
+                          <span className="table__sub mono">{m.sku}</span>
+                        </td>
+                        <td>{movementLabels[m.type] ?? m.type}</td>
+                        <td className="num strong" style={{ color: m.quantity < 0 ? 'var(--danger)' : 'var(--success)' }}>
+                          {m.quantity > 0 ? '+' : ''}
+                          {m.quantity}
+                        </td>
+                        <td className="num">
+                          <span className="muted">{m.before} →</span> {m.after}
+                        </td>
+                        <td>{m.reason}</td>
+                        <td className="muted">{m.actorId?.username ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <Empty icon="history" title="Sin movimientos en esta sucursal" />
+            )}
+            {ledger.total > ledger.limit && (
+              <div className="card__foot">
+                <Pager page={ledgerPage} pageSize={ledger.limit} total={ledger.total} onPage={setLedgerPage} noun="movimientos" />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      {moving && (
+        <MoveDrawer
+          item={moving}
+          branch={branch}
+          canAdjust={update}
+          canTransfer={transfer}
+          onClose={() => setMoving(null)}
+          onDone={async () => {
+            setMoving(null);
+            toast('Movimiento registrado y existencias actualizadas');
+            await Promise.all([load(), loadLedger()]);
+          }}
+        />
       )}
     </div>
+  );
+};
+
+const MoveDrawer = ({
+  item,
+  branch,
+  canAdjust,
+  canTransfer,
+  onClose,
+  onDone,
+}: {
+  item: StockItem;
+  branch: string;
+  canAdjust: boolean;
+  canTransfer: boolean;
+  onClose: () => void;
+  onDone: () => Promise<void>;
+}) => {
+  const { api } = useAuth();
+  const ws = useWorkspace();
+  const [mode, setMode] = useState(canAdjust ? 'delta' : 'transfer');
+  const [quantity, setQuantity] = useState('');
+  const [reason, setReason] = useState('');
+  const [destination, setDestination] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const key = useRef<string | null>(null);
+  const n = Number(quantity);
+  const after = mode === 'delta' ? item.quantity + n : mode === 'absolute' ? n : item.quantity - n;
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    key.current ??= crypto.randomUUID();
+    const reference = item.variantId ? { variantId: item.variantId } : { productId: item.productId };
+    const body = {
+      companyId: ws.companyId,
+      ...reference,
+      quantity: n,
+      reason,
+      idempotencyKey: key.current,
+      ...(mode === 'transfer'
+        ? { fromBranchId: branch, toBranchId: destination }
+        : { branchId: branch, mode, ...(mode === 'absolute' ? { expectedQuantity: item.quantity } : {}) }),
+    };
+    try {
+      await api(mode === 'transfer' ? '/stock/transfers' : '/stock/adjustments', { method: 'POST', body: JSON.stringify(body) });
+      await onDone();
+    } catch (e) {
+      setError(errorText(e, 'No se pudo registrar el movimiento.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Drawer title="Mover existencias" subtitle={(item.productName ?? item.label) + ' · ' + item.sku} onClose={onClose}>
+      <form className="stack" onSubmit={(e) => void submit(e)} aria-label="Movimiento de inventario">
+        <div className="row row--between card card--pad">
+          <span className="small text-2">Existencia actual</span>
+          <span className="kpi__value" style={{ fontSize: 20 }}>{item.quantity}</span>
+        </div>
+        <div className="seg" role="group" aria-label="Tipo de movimiento" style={{ width: '100%' }}>
+          {canAdjust && (
+            <button type="button" style={{ flex: 1 }} aria-pressed={mode === 'delta'} onClick={() => { setMode('delta'); key.current = null; }}>
+              Entrada / salida
+            </button>
+          )}
+          {canAdjust && (
+            <button type="button" style={{ flex: 1 }} aria-pressed={mode === 'absolute'} onClick={() => { setMode('absolute'); key.current = null; }}>
+              Conteo físico
+            </button>
+          )}
+          {canTransfer && (
+            <button type="button" style={{ flex: 1 }} aria-pressed={mode === 'transfer'} onClick={() => { setMode('transfer'); key.current = null; }}>
+              Transferir
+            </button>
+          )}
+        </div>
+        <div className="field">
+          <label htmlFor="move-qty">
+            {mode === 'delta' ? 'Cantidad (+ entrada / - salida)' : mode === 'absolute' ? 'Pares contados' : 'Pares a transferir'}
+          </label>
+          <input
+            id="move-qty"
+            aria-describedby="move-qty-hint"
+            required
+            type="number"
+            step={1}
+            min={mode === 'delta' ? undefined : mode === 'absolute' ? 0 : 1}
+            max={mode === 'transfer' ? item.quantity : mode === 'absolute' ? 1000000000 : 1000000}
+            value={quantity}
+            onChange={(e) => {
+              setQuantity(e.target.value);
+              key.current = null;
+            }}
+          />
+          <span className="field__hint" id="move-qty-hint">
+            {mode === 'absolute'
+              ? 'Escribe lo que contaste. Se rechaza si la existencia cambió mientras contabas.'
+              : mode === 'delta'
+                ? 'Usa números negativos para registrar salidas (merma, daño).'
+                : 'Se descuenta aquí y se suma en la sucursal destino.'}
+          </span>
+        </div>
+        {mode === 'transfer' && (
+          <label className="field">
+            Sucursal destino
+            <select required value={destination} onChange={(e) => { setDestination(e.target.value); key.current = null; }}>
+              <option value="">Selecciona destino</option>
+              {ws.branches.filter((b) => b._id !== branch).map((b) => (
+                <option key={b._id} value={b._id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="field">
+          Motivo
+          <input required minLength={3} maxLength={500} value={reason} onChange={(e) => { setReason(e.target.value); key.current = null; }} placeholder="Ej. conteo semanal, par dañado…" />
+        </label>
+        {quantity !== '' && Number.isFinite(after) && (
+          <Alert tone={after < 0 ? 'error' : 'info'}>
+            Existencia resultante en esta sucursal: <strong>{after}</strong>
+            {after < 0 && ' — no puede quedar negativa.'}
+          </Alert>
+        )}
+        {error && <Alert tone="error">{error}</Alert>}
+        <div className="form-actions">
+          <button type="button" className="btn" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="submit" className="btn btn--primary" disabled={saving || after < 0}>
+            {saving ? 'Registrando…' : 'Registrar movimiento'}
+          </button>
+        </div>
+      </form>
+    </Drawer>
   );
 };
