@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Modal, ScrollView, Text, View } from 'react-native';
+import { FlatList, ScrollView, Text, View } from 'react-native';
 import { apiGet } from '../lib/api';
-import { Badge, Button, Chip, Empty, H1, ListRow, Loading, Muted, Notice, Search, c, money } from '../ui/kit';
+import { Badge, Button, Chip, Empty, H1, ListRow, Loading, Muted, Notice, Search, Sheet, c, money } from '../ui/kit';
 import { useWorkspace } from '../ui/workspace';
 
 export type StockItem = {
@@ -141,7 +141,7 @@ const ModelSheet = ({ productId, onClose }: { productId: string; onClose: () => 
   const colors = [...new Set(active.map((v) => v.color))];
   const sizes = active.filter((v) => v.color === color).sort((a, b) => sizeSort(a.size, b.size));
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet">
+    <Sheet onClose={onClose}>
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: c.border, backgroundColor: c.surface }}>
           <View style={{ flex: 1 }}>
@@ -193,7 +193,7 @@ const ModelSheet = ({ productId, onClose }: { productId: string; onClose: () => 
           ) : null}
         </ScrollView>
       </View>
-    </Modal>
+    </Sheet>
   );
 };
 const cell = { flex: 1, paddingVertical: 12, paddingHorizontal: 6, textAlign: 'center' as const, fontSize: 14, color: c.text };

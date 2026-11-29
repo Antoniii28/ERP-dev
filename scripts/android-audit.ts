@@ -71,10 +71,16 @@ const dismissSystemDialog = async () => {
 const login = async (role: string) => {
   const acc = session.accounts.find((a) => a.role === role)!;
   await dismissSystemDialog();
-  await tap('Correo electrónico', 600);
-  type(acc.email);
-  await tap('Contraseña', 600);
-  type(acc.password);
+  const clearAndType = async (label: string, value: string) => {
+    await tap(label, 600);
+    adb('shell', 'input', 'keycombination', '113', '29');
+    adb('shell', 'input', 'keyevent', '67');
+    await sleep(300);
+    type(value);
+    await sleep(400);
+  };
+  await clearAndType('Correo electrónico', acc.email);
+  await clearAndType('Contraseña', acc.password);
   adb('shell', 'input', 'keyevent', '111');
   await sleep(600);
   await tap('Ingresar a JAFORA', 9000);
@@ -84,6 +90,10 @@ const logout = async () => {
   await tap(/Cerrar sesión/, 4000);
 };
 
+// Restaura la red por si una corrida previa se interrumpió con el modo avión activo.
+adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable');
+adb('shell', 'svc', 'wifi', 'enable');
+adb('shell', 'svc', 'data', 'enable');
 adb('shell', 'pm', 'clear', 'com.jafora.mobile');
 await launch();
 await step('login', async () => {
@@ -158,7 +168,9 @@ await step('sin-conexion', async () => {
   await tap('7 días', 5000);
   await shot('sin-conexion', 'Modo avión: aviso de falta de conexión con botón Reintentar.');
   adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable');
-  await sleep(6000);
+  adb('shell', 'svc', 'wifi', 'enable');
+  adb('shell', 'svc', 'data', 'enable');
+  await sleep(12000);
   await tap('Reintentar', 4000).catch(() => undefined);
   await shot('conexion-recuperada', 'Conexión recuperada tras Reintentar.');
 });

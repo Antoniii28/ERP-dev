@@ -1,8 +1,10 @@
 // Kit visual móvil de JAFORA: mismos tokens que la Web (tinta, verde azulado, neutros fríos),
 // objetivos táctiles ≥ 44 px y textos en español natural.
 import type { ReactNode } from 'react';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -288,3 +290,14 @@ export const s = StyleSheet.create({
   rowTitle: { fontSize: 14, fontWeight: '700', color: c.text },
   rowSub: { fontSize: 12, color: c.text3, marginTop: 2 },
 });
+
+/** Panel de pantalla completa con márgenes seguros (Android 15+ dibuja de borde a borde y los Modal no heredan los insets). */
+export const Sheet = ({ onClose, children }: { onClose: () => void; children: ReactNode }) => (
+  <Modal visible animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" statusBarTranslucent>
+    <SafeAreaProvider>
+      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: c.surface }}>
+        {children}
+      </SafeAreaView>
+    </SafeAreaProvider>
+  </Modal>
+);

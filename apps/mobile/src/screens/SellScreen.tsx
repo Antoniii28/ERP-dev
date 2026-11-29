@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { apiGet, apiPost, operationKey } from '../lib/api';
-import { Badge, Button, Chip, Empty, H1, ListRow, Loading, Muted, Notice, Search, c, folio, money } from '../ui/kit';
+import { Badge, Button, Chip, Empty, H1, ListRow, Loading, Muted, Notice, Search, Sheet, c, folio, money } from '../ui/kit';
 import { useWorkspace } from '../ui/workspace';
 import { BranchChips, groupByModel, sizeSort, type ModelGroup, type StockItem } from './CatalogScreen';
 
@@ -123,7 +123,7 @@ const SizePicker = ({ group, inCart, onAdd, onClose }: { group: ModelGroup; inCa
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(15,29,51,.4)' }} onPress={onClose} accessibilityLabel="Cerrar selección de talla" />
-      <View style={{ backgroundColor: c.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, paddingBottom: 28 }}>
+      <View style={{ backgroundColor: c.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, paddingBottom: 56 }}>
         <Text style={{ fontSize: 18, fontWeight: '800', color: c.text }}>{group.name}</Text>
         <Muted style={{ marginBottom: 12 }}>{money(group.price)} · toca una talla para agregarla</Muted>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12, flexGrow: 0 }}>
@@ -193,7 +193,7 @@ const Checkout = ({ cart, setCart, onClose, onDone }: { cart: Line[]; setCart: (
     }
   };
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet">
+    <Sheet onClose={onClose}>
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: c.surface, borderBottomWidth: 1, borderBottomColor: c.border }}>
           <Text style={{ flex: 1, fontSize: 18, fontWeight: '800', color: c.text }}>Cobrar venta</Text>
@@ -250,7 +250,7 @@ const Checkout = ({ cart, setCart, onClose, onDone }: { cart: Line[]; setCart: (
           <Muted style={{ marginTop: 8, textAlign: 'center' }}>El servidor confirma precio y existencias. No procesa cargos bancarios.</Muted>
         </ScrollView>
       </View>
-    </Modal>
+    </Sheet>
   );
 };
 const qtyBtn = { width: 40, height: 40, borderRadius: 10, borderWidth: 1, borderColor: c.borderStrong, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: c.surface };

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Modal, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { apiGet } from '../lib/api';
-import { Badge, Button, Chip, Empty, H1, ListRow, Loading, Muted, Notice, c, dateTime, folio, money, statusText } from '../ui/kit';
+import { Badge, Button, Chip, Empty, H1, ListRow, Loading, Muted, Notice, Sheet, c, dateTime, folio, money, statusText } from '../ui/kit';
 import { useWorkspace } from '../ui/workspace';
 
 type Ref = { _id: string; name?: string } | string | null | undefined;
@@ -89,7 +89,7 @@ export const DocumentsScreen = ({ kind }: { kind: 'sale' | 'purchase' }) => {
         )}
       />
       {open ? (
-        <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(null)}>
+        <Sheet onClose={() => setOpen(null)}>
           <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ padding: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
               <Text style={{ flex: 1, fontSize: 18, fontWeight: '800', color: c.text }}>
@@ -113,7 +113,7 @@ export const DocumentsScreen = ({ kind }: { kind: 'sale' | 'purchase' }) => {
             </View>
             <Muted style={{ marginTop: 12 }}>Las devoluciones y cancelaciones se registran desde JAFORA Web con su motivo.</Muted>
           </ScrollView>
-        </Modal>
+        </Sheet>
       ) : null}
     </View>
   );
