@@ -77,7 +77,7 @@ const accounts = [
 const adminPermissions = [
   'users.read', 'users.create', 'users.update', 'roles.read', 'roles.create', 'roles.update',
   'companies.read', 'companies.update', 'branches.read', 'branches.create', 'branches.update',
-  'customers.read', 'customers.create', 'customers.update', 'suppliers.read', 'suppliers.create', 'suppliers.update',
+  'customers.read', 'customers.create', 'customers.update', 'customers.delete', 'suppliers.read', 'suppliers.create', 'suppliers.update', 'suppliers.delete',
   'products.read', 'products.create', 'products.update', 'products.delete', 'inventory.read', 'inventory.update', 'inventory.transfer',
   'sales.read', 'sales.create', 'sales.cancel', 'sales.return', 'purchases.read', 'purchases.create', 'purchases.receive', 'purchases.cancel',
   'finance.read', 'finance.create', 'reports.read', 'crm.read', 'crm.create', 'crm.update',

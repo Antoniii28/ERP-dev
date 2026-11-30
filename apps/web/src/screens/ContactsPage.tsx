@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useWorkspace } from '../auth/WorkspaceContext';
+import { RecordLifecycle } from '../components/RecordLifecycle';
 import {
   Alert,
   Badge,
@@ -356,6 +357,16 @@ const ContactDrawer = ({
           </div>
         )}
       </form>
+      {party && (
+        <RecordLifecycle
+          base={`/${kind}/${party._id}`}
+          noun={c.one}
+          record={party}
+          canArchive={ws.can(c.perm + '.update')}
+          canDelete={ws.can(c.perm + '.delete')}
+          onDone={onSaved}
+        />
+      )}
       {party && ws.can(c.docPerm) && (
         <div className="card">
           <div className="card__head" style={{ minHeight: 40 }}>

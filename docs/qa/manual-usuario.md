@@ -58,6 +58,16 @@ En **Calzado**, selecciona el modelo; en su encabezado están **Archivar** y **E
   - **Si tiene historial**, no se puede borrar, para que los comprobantes y reportes sigan siendo correctos. JAFORA explica el motivo (por ejemplo, «9 ventas, 6 compras») y ofrece **Archivar en su lugar**.
 - El administrador inicial (`*`) tiene ambos permisos. A otros roles se les otorga *Eliminar productos sin historial* en **Roles y permisos**; solo lo puede otorgar quien ya lo tiene.
 
+## Archivar o eliminar clientes y proveedores
+Abre el cliente o proveedor (**Clientes** o **Proveedores** → **Editar**). Abajo está **Mantenimiento del registro**:
+- **Archivar / Reactivar** (permiso de edición):
+  - Lo oculta de las listas activas y no permite usarlo en ventas, compras u órdenes nuevas.
+  - Su historial no cambia. Lo encuentras en el filtro **Inactivos**.
+- **Eliminar definitivamente** (permiso sensible *Eliminar clientes/proveedores sin historial*):
+  - Solo es posible si no tiene ventas ni seguimientos, en el caso de un cliente, o compras ni órdenes, en el de un proveedor.
+  - Pide confirmación y es **permanente**.
+  - Si tiene historial, JAFORA explica el motivo (por ejemplo, «7 ventas y 1 seguimiento») y ofrece **Archivar en su lugar**.
+
 ## Usuarios y roles: protección de la administración
 JAFORA impide quedarse sin nadie que administre la empresa:
 - No se puede desactivar al último administrador ni cambiarle el rol, ni desactivar o recortar el rol que administra, si con eso nadie quedaría con permisos para editar usuarios y roles.

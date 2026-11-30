@@ -4,6 +4,7 @@ import { authenticate, requirePermission } from '../middlewares/auth.js';
 import { ValidationError } from '../middlewares/errorHandler.js';
 import * as c from '../controllers/coreOperationsController.js';
 import * as lifecycle from '../controllers/productLifecycleController.js';
+import * as parties from '../controllers/partyLifecycleController.js';
 
 export const coreOperationsRouter = Router();
 const validate =
@@ -73,6 +74,9 @@ coreOperationsRouter.patch(
   validate(party.partial().extend({ isActive: z.boolean().optional() })),
   c.updateCustomer,
 );
+// Eliminación definitiva solo sin historial (si no, 409 y se recomienda archivar con PATCH isActive=false).
+coreOperationsRouter.get('/customers/:id/usage', authenticate, requirePermission('customers.read'), parties.customerUsage);
+coreOperationsRouter.delete('/customers/:id', authenticate, requirePermission('customers.delete'), parties.deleteCustomer);
 coreOperationsRouter.get(
   '/suppliers',
   authenticate,
@@ -93,6 +97,8 @@ coreOperationsRouter.patch(
   validate(party.partial().extend({ isActive: z.boolean().optional() })),
   c.updateSupplier,
 );
+coreOperationsRouter.get('/suppliers/:id/usage', authenticate, requirePermission('suppliers.read'), parties.supplierUsage);
+coreOperationsRouter.delete('/suppliers/:id', authenticate, requirePermission('suppliers.delete'), parties.deleteSupplier);
 coreOperationsRouter.get(
   '/products',
   authenticate,

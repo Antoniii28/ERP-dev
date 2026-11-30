@@ -2,6 +2,20 @@
 
 Rama de trabajo: `feature/professional-ux-redesign`. Fechas en hora de Ciudad de México.
 
+## 2026-11-30 — Segunda etapa: clientes y proveedores
+- **Archivar y reactivar.** Botones en el panel de cada cliente o proveedor, bajo «Mantenimiento del registro».
+  - Usan el permiso `*.update` y la ruta existente `PATCH {isActive}`.
+  - La API ya impedía usar registros archivados en ventas, compras y órdenes nuevas, y los excluye de las listas de selección.
+- **Eliminar definitivamente:** permisos nuevos y sensibles `customers.delete` y `suppliers.delete`.
+  - Solo procede **sin historial**:
+    - **Cliente:** sin ventas (`Sale.customerId`) ni seguimientos (`CrmInteraction.customerId`).
+    - **Proveedor:** sin compras (`Purchase.supplierId`, que incluye las recepciones) ni órdenes de compra (`PurchaseOrder.supplierId`).
+  - Si tiene historial, responde 409 con el motivo y recomienda archivar. **Nunca hay borrado en cascada.**
+  - Se hace en una transacción, con nueva comprobación del historial dentro de ella.
+  - Bitácora: `customer.delete` y `supplier.delete`. Los intentos rechazados quedan como `*.delete.blocked`.
+  - Otra empresa recibe 404.
+  - Endpoints: `GET /customers/:id/usage`, `DELETE /customers/:id` y sus equivalentes en `/suppliers`.
+
 ## 2026-11-30 — Segunda etapa: protección del último administrador
 - **Regla nueva, validada en la API:** ninguna operación puede dejar a una empresa sin administradores activos. «Administrador» es quien suma, con sus roles activos de la empresa, `users.update` y `roles.update`.
   - Aplica a desactivar un usuario, cambiar sus roles, desactivar un rol o quitarle permisos.
