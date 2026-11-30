@@ -122,7 +122,7 @@ No cambies nada hasta completar las fases A y B. Cada paso indica qué revisar y
 
 1. Instala las *MongoDB Database Tools*: `scoop install mongodb-database-tools`, o el MSI oficial de mongodb.com.
 2. En Atlas → *Network Access*, añade tu IP actual como entrada **temporal** de un día.
-3. Haz el volcado en PowerShell, desde `C:\ERP`. La URI no queda en el historial:
+3. Haz el volcado en PowerShell 7 (`pwsh`; `-MaskInput` no existe en Windows PowerShell 5.1), desde `C:\ERP`. La URI no queda en el historial:
 ```powershell
 New-Item -ItemType Directory -Force C:\JAFORA-RESPALDOS | Out-Null
 $env:DB_COUNTS_URI = Read-Host -MaskInput 'URI de producción'
