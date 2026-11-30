@@ -3,6 +3,15 @@
 ## Entrar
 Abre la dirección de JAFORA, escribe tu correo y contraseña y pulsa **Ingresar a JAFORA**. Arriba eliges empresa y sucursal; el menú solo muestra lo que tu rol permite.
 
+### Olvidé mi contraseña
+1. En la pantalla de acceso pulsa **¿La olvidaste?**, escribe tu correo y pulsa **Enviar enlace de recuperación**. El mensaje es el mismo exista o no la cuenta, para no revelar qué correos están registrados.
+2. Abre el correo «Restablece tu contraseña de JAFORA ERP». El enlace sirve **una sola vez** y caduca en **30 minutos**.
+3. Escribe la nueva contraseña dos veces (mínimo 8 caracteres) y pulsa **Actualizar contraseña**. Las sesiones abiertas en otros equipos o en Android se cierran: vuelve a entrar con la nueva contraseña.
+4. Si el enlace caducó o ya se usó, solicita uno nuevo. Solo se permiten 5 solicitudes cada 15 minutos.
+5. En Android, la recuperación se hace desde JAFORA Web; después entra en la app con la nueva contraseña.
+
+Si el correo no llega, revisa la carpeta de spam. Si sigue sin llegar, el administrador debe comprobar la configuración de Resend (`docs/deployment/render.md`, §5).
+
 ## Menú
 | Grupo | Pantallas |
 |---|---|

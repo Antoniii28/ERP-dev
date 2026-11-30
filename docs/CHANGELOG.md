@@ -1,0 +1,35 @@
+# Registro de cambios — JAFORA ERP
+
+Rama de trabajo: `feature/professional-ux-redesign`. Fechas en hora de Ciudad de México.
+
+## 2026-11-30 — Cierre de entrega
+- **Fotografías en producción:** nuevo modo `MEDIA_STORAGE=mongodb` (colección `mediablobs`).
+  - Es el modo por omisión en producción sin `MEDIA_DIR`, porque el disco de Render se borra al reiniciar.
+  - Sin servicios ni costos nuevos.
+- **Recuperación de contraseña:**
+  - La respuesta ya no espera al envío del correo, así que el tiempo de respuesta no revela si una cuenta existe.
+  - Los errores de Resend se registran sin direcciones.
+  - Prueba HTTP completa: respuesta genérica, enlace de un solo uso, cambio efectivo, sesiones anteriores revocadas y límite de solicitudes.
+  - Prueba E2E de las pantallas.
+- **Despliegue:** auditoría de los servicios existentes de Render y plan de actualización coordinada (`docs/deployment/render.md`).
+- **Android:** el recorrido por ADB guarda su registro tras cada paso, para no perder lo validado si se detiene el emulador.
+
+## 2026-11-29 — Refinamiento final, fotografías y demostración
+- **Fotografías de calzado:**
+  - En la web, con explorador de archivos o arrastrando y soltando; en Android, con galería o cámara.
+  - Foto principal, foto por color, reemplazo y eliminación con confirmación.
+  - Validación por firma binaria y URL firmadas.
+- **Zona horaria del negocio** (`America/Mexico_City`) en periodos, agrupación diaria y PDF (H-17).
+- **Administración** migrada al sistema de diseño (H-16).
+- **KPI de alertas** «N agotadas · N bajas» (H-18); tableta en 3 + 2 (H-14).
+- **Pluralización.**
+- **Demo** persistente con 20 modelos y 37 fotos.
+- **APK vigente:** `JAFORA-ERP-v1.0.0-20261129-1736-release.apk`.
+
+## 2026-11-28 — Rediseño profesional web y Android
+- Sistema de diseño, navegación por tarea, POS de zapatería, Ventas, Calzado con matriz talla × color, Existencias y Reportes con vista equivalente al PDF.
+- Android rediseñado.
+
+## Octubre–noviembre de 2026 (versión publicada hoy en Render)
+- Fases 1–5: autenticación con JWT y RBAC, empresas y sucursales, operaciones, comercio y finanzas, CRM, reportes PDF.
+- Endurecimiento de preproducción (`feature/preproduction-hardening`).

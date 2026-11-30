@@ -33,6 +33,16 @@ const conservar: Record<string, string> = {
   'defecto-modal-bajo-barra-de-estado-antes.png': 'Defecto detectado (corregido en 1138e08): el panel de detalle de modelo quedaba bajo la barra de estado y su botón Cerrar no respondía.',
 };
 for (const [f, d] of Object.entries(conservar)) extra['15-android/_conservar/' + f] = d;
+extra['01-inicio-sesion/10-recuperacion-solicitud-respuesta-generica.png'] = 'Recuperación (30/11): con un correo inexistente la respuesta es la misma que con uno real.';
+extra['01-inicio-sesion/11-recuperacion-enlace-incompleto.png'] = 'Recuperación (30/11): enlace sin token; el botón queda deshabilitado.';
+extra['01-inicio-sesion/12-recuperacion-enlace-invalido-o-caducado.png'] = 'Recuperación (30/11): token inventado rechazado por la API con «inválido o ha expirado».';
+// Intentos del 30/11 en el emulador: registro con resultado por captura (PASS o BLOCKED).
+for (const dir of ['15-android-apk-1736', '15-android-x86-0024']) {
+  const p = join(ROOT, dir, 'android-recorrido.json');
+  if (!existsSync(p)) continue;
+  const rec = JSON.parse(readFileSync(p, 'utf8')) as { apk: string; capturas: Array<{ file: string; resultado: string; nota: string }> };
+  for (const c of rec.capturas) extra[dir + '/' + c.file] = `${c.resultado} — ${c.nota} (30/11, ${rec.apk})`;
+}
 const files = walk(ROOT).map((p) => relative(ROOT, p).split(sep).join('/'));
 const rows = files.map((f) => {
   const e = byFile.get(f);

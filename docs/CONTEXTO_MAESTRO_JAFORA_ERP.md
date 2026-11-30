@@ -562,3 +562,19 @@ Rama `feature/professional-ux-redesign` (desde `2e20c86`). Se conservó el dise�
 - **Pruebas definitivas:** 129/129 unitarias e integración; E2E 31/32 en la ejecución completa final («focused workspaces» en web móvil es intermitente: 3/3 aislada; H-20). Android en dispositivo o emulador: BLOCKED.
 - **Evidencias:** `C:\JAFORA-EVIDENCIAS\entrega-final-2026-11-29` (127 capturas, 5 PDF) y `JAFORA-ERP-Evidencias-Finales.zip`.
 - **Resultados finales de APK y evidencias:** `docs/qa/final-delivery-2026-11-29.md`.
+
+## 21. Cierre de entrega — 2026-11-30
+- **Producción en Render** (servicios existentes; no crear otros):
+  - `jafora-api` → `https://jafora-api.onrender.com/api/v1`.
+  - `jafora-web` → `https://jafora-web.onrender.com`.
+  - La versión publicada es anterior al rediseño (línea `feature/preproduction-hardening`).
+  - Plan de actualización: `docs/deployment/render.md`. Requiere push autorizado y acceso al panel.
+- **Fotos:** `MEDIA_STORAGE=mongodb` (por omisión en producción sin `MEDIA_DIR`), porque el disco de Render es efímero.
+- **Recuperación de contraseña** con Resend:
+  - Ya existía y se endureció: respuesta de tiempo constante y registro sin direcciones.
+  - Envío real NO VERIFICADO: falta un dominio verificado o confirmar `RESEND_API_KEY` en Render.
+- **Pruebas:** 135/135 unitarias e integración; 34/34 E2E.
+- **Android:** el APK vigente sigue siendo el de las 17:36.
+  - El emulador se bloqueó por memoria del PC; se apagó automáticamente con 309 y 272 MB libres.
+  - Validación pendiente en teléfono.
+- Detalle en `docs/qa/cierre-2026-11-30.md`; historial en `docs/CHANGELOG.md`.

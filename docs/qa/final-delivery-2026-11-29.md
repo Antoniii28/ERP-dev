@@ -121,3 +121,5 @@ Las fotos son ilustraciones originales generadas por el proyecto (`scripts/demo-
 | Pruebas ejecutadas | PASS (31/32 E2E en la corrida definitiva, ver §4) |
 | Evidencias reales | PASS: `C:\JAFORA-EVIDENCIAS\entrega-final-2026-11-29` |
 | Documentación actualizada | PASS |
+
+> **Actualización del 30/11:** ver `docs/qa/cierre-2026-11-30.md`. Incluye la recuperación de contraseña auditada y endurecida, el despliegue en Render (versión publicada anterior al rediseño; plan de actualización), el almacenamiento de fotos en MongoDB para Render, 135/135 pruebas unitarias e integración, 34/34 E2E y dos intentos más en el emulador, bloqueados por memoria.

@@ -1,6 +1,6 @@
 # Android — Instalación y conexión del APK (release autónomo)
 
-Actualizado: 2026-11-29. Rama `feature/professional-ux-redesign`.
+Actualizado: 2026-11-30. Rama `feature/professional-ux-redesign`.
 
 ## APK vigente
 | Dato | Valor |
@@ -58,6 +58,8 @@ Las credenciales sintéticas están en `.qa-android\demo\session.json` (local; e
 | Emulador (2.º intento, tras cerrar aplicaciones; emulador de 1,25 GB y demo solo con API): inicio de sesión del Administrador, Inicio con datos reales y filtro «Hoy», Calzado con miniaturas y foto del color en el detalle | **PASS** (`15-android/03`–`08`) |
 | Emulador: carga desde la galería, venta, Ventas, Más, sin conexión, Vendedor | **BLOCKED**: la memoria libre del PC volvió a bajar a unos 170 MB y el emulador quedó `offline`; un tercer intento no pudo ni iniciar sesión |
 | Hallazgo en emulador: «1 órdenes de compra por recibir» y «variantes en o bajo mínimo» en Android | Corregido en el APK de las 17:36 (no se volvió a comprobar en el emulador) |
+| 30/11, intento 1: APK vigente **1736** (arm64) en el emulador, con traducción ARM y 1,25 GB | Instalación **PASS** (`Success`, ABI arm64-v8a). Apertura **NO VERIFICADO**: el sistema del emulador se saturó (ANR) y el vigilante de memoria lo apagó con 309 MB libres en el PC (`15-android-apk-1736`) |
+| 30/11, intento 2: variante `…-20261130-0024-emulator-qa.apk` (x86_64, mismo código móvil que el 1736, SHA-256 `3d7598d3…e069`), con 1 GB y Google Fotos desactivado | Pantalla de acceso y validación **PASS**. El inicio de sesión quedó en «Ingresando…» y el vigilante apagó el emulador con 272 MB libres (`15-android-x86-0024`). No se repitió más |
 | `adb reverse` en el emulador de este equipo | **BLOCKED** (acepta la conexión pero no transmite datos; ver la auditoría anterior) |
 | Teléfono físico | **BLOCKED**: no hay dispositivo conectado |
 
