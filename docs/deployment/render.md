@@ -122,7 +122,7 @@ No cambies nada hasta completar las fases A y B. Cada paso indica qué revisar y
 
 1. Instala las *MongoDB Database Tools*: `scoop install mongodb-database-tools`, o el MSI oficial de mongodb.com.
 2. En Atlas → *Network Access*, añade tu IP actual como entrada **temporal** de un día.
-3. **Conteo y volcado (solo lectura):** ejecuta en `pwsh` el script `C:\JAFORA-RESPALDOS-conteo-y-respaldo-produccion.ps1`. Hace lo siguiente:
+3. **Conteo y volcado (solo lectura):** ejecuta en `pwsh` el script `C:\JAFORA-RESPALDOS\1-conteo-y-respaldo-produccion.ps1`. Hace lo siguiente:
    - pide la URI de Atlas sin mostrarla;
    - cuenta los documentos e índices de **todas** las bases visibles (`scripts/db-counts.ts`);
    - crea `jafora-prod-<fecha>.archive.gz` con `mongodump --gzip --quiet` y registra su SHA-256;
