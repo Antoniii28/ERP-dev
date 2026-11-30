@@ -54,12 +54,13 @@ export const forgotPassword = async (req: Request, res: Response, next: NextFunc
     const reset = await authService.createPasswordReset(req.body.email);
     if (reset) {
       const resetUrl = `${env.WEB_URL.replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(reset.token)}`;
-      try {
-        await sendPasswordResetEmail({ to: reset.email, name: reset.name, resetUrl });
-        await writeAudit({ actorId: reset.userId, companyId: reset.companyId, action: 'auth.password_reset_requested', entityType: 'User', entityId: reset.userId });
-      } catch (error) {
-        console.error('Password reset email could not be delivered:', error);
-      }
+      // El envío no se espera: si la respuesta tardara más cuando el correo existe, el tiempo
+      // revelaría qué cuentas están registradas. El resultado queda en el registro y la auditoría.
+      void sendPasswordResetEmail({ to: reset.email, name: reset.name, resetUrl })
+        .then(() => writeAudit({ actorId: reset.userId, companyId: reset.companyId, action: 'auth.password_reset_requested', entityType: 'User', entityId: reset.userId }))
+        .catch((error: unknown) => {
+          console.error('Password reset email could not be delivered:', error instanceof Error ? error.message : 'error desconocido');
+        });
     }
     ok(res, null, 'Si existe una cuenta activa con ese correo, recibirás instrucciones para restablecer tu contraseña');
   } catch (e) { next(e); }

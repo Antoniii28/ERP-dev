@@ -19,8 +19,14 @@ Colección `productimages` (`apps/api/src/models/ProductImage.ts`):
 - El campo histórico `imageUrls` (URL externas) se conserva, como opción avanzada, por compatibilidad.
 
 ## Almacenamiento
-- Raíz: `MEDIA_DIR` (por omisión `storage/media`, excluida de git). La estructura es `MEDIA_DIR/<companyId>/<archivo>`.
-- **Respaldo:** copiar `MEDIA_DIR` junto con el respaldo de MongoDB. Sin esa carpeta, los registros quedan sin imagen, y la interfaz muestra un estado neutro, nunca una imagen rota.
+- **Dos modos, elegidos con `MEDIA_STORAGE`:**
+  - `disk`: el valor local por omisión. Los archivos van a `MEDIA_DIR/<companyId>/<archivo>`; `MEDIA_DIR` vale `storage/media` si no se define y está excluida de git.
+  - `mongodb`: cada archivo es un documento de la colección `mediablobs`, con clave única empresa + archivo.
+  - En producción sin `MEDIA_DIR`, el modo es `mongodb`, porque el disco de Render se borra en cada reinicio o despliegue. Detalles en `docs/deployment/render.md`.
+- En ambos modos el nombre lo genera el servidor, la entrega usa URL firmadas y la eliminación borra el contenido.
+- **Respaldo:**
+  - En modo `mongodb`, el respaldo de la base ya incluye las fotos.
+  - En modo `disk`, copia `MEDIA_DIR` junto con el respaldo de MongoDB. Sin esa carpeta los registros quedan sin imagen; la interfaz muestra un estado neutro, nunca una imagen rota.
 - En la demo: `.qa-android/demo/data/media`. En las pruebas: carpetas temporales propias.
 - Escritura con `flag: 'wx'` (no sobrescribe archivos) y nombres aleatorios: no se usa el nombre ni la ruta del equipo del usuario.
 

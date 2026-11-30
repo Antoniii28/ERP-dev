@@ -295,6 +295,33 @@ describe('fotografías de calzado', () => {
     expect(res.body.message).toMatch(/Máximo 12/);
   });
 
+  it('con MEDIA_STORAGE=mongodb guarda, entrega y elimina en la base (sin disco), aislado por empresa', async () => {
+    process.env.MEDIA_STORAGE = 'mongodb';
+    try {
+      const a = await tenant();
+      const b = await tenant();
+      const m = await shoe(a);
+      const original = png(200, 150, [200, 40, 40]);
+      const res = await upload(a, m._id, original);
+      expect(res.status).toBe(201);
+      expect(companyFiles(a.companyId)).toHaveLength(0);
+      const { MediaBlobModel } = await import('../../apps/api/src/models/MediaBlob.js');
+      expect(await MediaBlobModel.countDocuments({ companyId: a.companyId.toLowerCase() })).toBe(1);
+      const served = await fetchMedia(res.body.data.url);
+      expect(served.status).toBe(200);
+      expect(served.headers['content-type']).toBe('image/png');
+      expect(Buffer.compare(served.body as Buffer, original)).toBe(0);
+      // La firma es por empresa: la URL con otra empresa no entrega el archivo.
+      expect((await fetchMedia(res.body.data.url.replace(a.companyId.toLowerCase(), b.companyId.toLowerCase()))).status).toBe(404);
+      const del = await request(app).delete(`/api/v1/catalog/images/${res.body.data._id}`).set(headers(a.token)).query({ companyId: a.companyId });
+      expect(del.status).toBe(200);
+      expect(await MediaBlobModel.countDocuments({ companyId: a.companyId.toLowerCase() })).toBe(0);
+      expect((await fetchMedia(res.body.data.url)).status).toBe(404);
+    } finally {
+      delete process.env.MEDIA_STORAGE;
+    }
+  });
+
   it('detecta formato y dimensiones por firma binaria', () => {
     expect(media.inspectImage(png(321, 123))).toMatchObject({ mime: 'image/png', width: 321, height: 123 });
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x01, 0x2c, 0x01, 0x90, ...Array(40).fill(0)]);

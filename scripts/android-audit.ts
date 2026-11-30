@@ -2,7 +2,7 @@
 // Uso: npx tsx scripts/android-audit.ts <carpeta-salida>
 // Localiza elementos con uiautomator (texto o descripción accesible). Nunca captura contraseñas visibles.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ADB = join(process.env.LOCALAPPDATA ?? '', 'Android/Sdk/platform-tools/adb.exe');
@@ -12,7 +12,8 @@ const session = JSON.parse(readFileSync(resolve('.qa-android/demo/session.json')
 const adb = (...args: string[]) => execFileSync(ADB, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const log: Array<{ file?: string; step: string; ok: boolean; note?: string }> = [];
-let n = 0;
+// Continúa la numeración si la carpeta ya tiene capturas (recorridos por partes).
+let n = Math.max(0, ...readdirSync(OUT).map((f) => Number(/^(\d+)-/.exec(f)?.[1] ?? 0)));
 type Node = { text: string; desc: string; x: number; y: number };
 const dump = (): Node[] => {
   adb('shell', 'uiautomator', 'dump', '/sdcard/jafora-ui.xml');
@@ -52,16 +53,20 @@ const shot = async (name: string, step: string) => {
 };
 // ANDROID_STEPS=login,vender,... ejecuta solo esos pasos (p. ej. para retomar un recorrido interrumpido).
 const onlySteps = process.env.ANDROID_STEPS?.split(',');
+// El registro se guarda tras cada paso: si hay que detener el emulador (memoria), lo validado no se pierde.
+const save = () => writeFileSync(join(OUT, 'android-recorrido.json'), JSON.stringify(log, null, 2));
 const step = async (name: string, fn: () => Promise<void>) => {
   if (onlySteps && !onlySteps.includes(name)) return;
   try {
     await fn();
+    log.push({ step: name, ok: true, note: 'paso completo' });
   } catch (e) {
     // Las notas van a las evidencias: se quita la ruta personal del equipo.
     const note = (e instanceof Error ? e.message : String(e)).replace(/([\\/]Users[\\/])[^\\/]+/gi, '$1<usuario>');
     log.push({ step: name, ok: false, note });
     console.warn('ANDROID PASO CON ERROR', name, e instanceof Error ? e.message : e);
   }
+  save();
 };
 const launch = async () => {
   adb('shell', 'am', 'force-stop', 'com.jafora.mobile');
@@ -223,5 +228,5 @@ await step('vendedor', async () => {
   await shot('vendedor-menu-mas', 'Menú «Más» del vendedor (sin Compras ni Proveedores).');
   await logout();
 });
-writeFileSync(join(OUT, 'android-recorrido.json'), JSON.stringify(log, null, 2));
+save();
 console.log(JSON.stringify({ capturas: log.filter((l) => l.file).length, errores: log.filter((l) => !l.ok).map((l) => l.step + ': ' + l.note) }));

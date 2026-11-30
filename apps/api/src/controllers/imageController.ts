@@ -1,6 +1,4 @@
 import type { NextFunction, Request, Response } from 'express';
-import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
 import { isValidObjectId, Types } from 'mongoose';
 import { scopedCompanyId, type AuthRequest } from '../middlewares/auth.js';
 import { NotFoundError, ValidationError } from '../middlewares/errorHandler.js';
@@ -13,7 +11,7 @@ import {
   MAX_IMAGES_PER_MODEL,
   MAX_THUMB_BYTES,
   colorKeyOf,
-  filePath,
+  readMedia,
   removeFile,
   signedUrl,
   storeFile,
@@ -218,17 +216,17 @@ export const serveMedia = async (req: Request, res: Response) => {
     return;
   }
   try {
-    const path = filePath(companyId, file);
-    const info = await stat(path);
+    const data = await readMedia(companyId, file);
+    if (!data) throw new Error('missing');
     const ext = file.split('.').pop();
     res.setHeader('Content-Type', ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg');
-    res.setHeader('Content-Length', String(info.size));
+    res.setHeader('Content-Length', String(data.length));
     res.setHeader('Cache-Control', 'private, max-age=3600');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Disposition', 'inline');
     res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; sandbox");
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    createReadStream(path).pipe(res);
+    res.end(data);
   } catch {
     res.status(404).json({ success: false, message: 'Imagen no disponible' });
   }

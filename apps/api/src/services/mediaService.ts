@@ -1,10 +1,21 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { ValidationError } from '../middlewares/errorHandler.js';
+import { MediaBlobModel } from '../models/MediaBlob.js';
 
-/** Raíz del almacenamiento de fotografías. Respaldar esta carpeta junto con la base de datos. */
+/** Raíz del almacenamiento en disco. Respaldar esta carpeta junto con la base de datos. */
 export const mediaRoot = () => resolve(process.env.MEDIA_DIR || 'storage/media');
+/**
+ * Dónde se guardan los archivos: «disk» (MEDIA_DIR) o «mongodb» (colección mediablobs).
+ * En producción sin MEDIA_DIR se usa MongoDB: el disco de servicios como Render se borra al reiniciar o desplegar.
+ */
+export const mediaStorage = (): 'disk' | 'mongodb' => {
+  const v = process.env.MEDIA_STORAGE?.trim().toLowerCase();
+  if (v === 'mongodb' || v === 'disk') return v;
+  return process.env.NODE_ENV === 'production' && !process.env.MEDIA_DIR ? 'mongodb' : 'disk';
+};
+const MIME: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_THUMB_BYTES = 600 * 1024;
 export const MAX_IMAGES_PER_MODEL = 12;
@@ -69,21 +80,39 @@ export const FILE_PATTERN = /^[a-f0-9]{32}(-t)?\.(jpg|png|webp)$/;
 
 /** Escribe el archivo con nombre aleatorio generado por el servidor (nunca el nombre del usuario). */
 export const storeFile = async (companyId: string, buf: Buffer, ext: string, thumb = false) => {
-  const dir = join(mediaRoot(), safeCompany(companyId));
-  await mkdir(dir, { recursive: true });
+  const company = safeCompany(companyId);
   const file = randomBytes(16).toString('hex') + (thumb ? '-t' : '') + '.' + ext;
+  if (!FILE_PATTERN.test(file)) throw new ValidationError('Archivo no válido');
+  if (mediaStorage() === 'mongodb') {
+    await MediaBlobModel.create({ companyId: company, file, mime: MIME[ext], bytes: buf.length, data: buf });
+    return file;
+  }
+  const dir = join(mediaRoot(), company);
+  await mkdir(dir, { recursive: true });
   await writeFile(join(dir, file), buf, { flag: 'wx', mode: 0o640 });
   return file;
 };
 export const removeFile = async (companyId: string, file: string | null | undefined) => {
   if (!file || !FILE_PATTERN.test(file)) return;
+  if (mediaStorage() === 'mongodb') {
+    await MediaBlobModel.deleteOne({ companyId: safeCompany(companyId), file });
+    return;
+  }
   await unlink(join(mediaRoot(), safeCompany(companyId), file)).catch((e: NodeJS.ErrnoException) => {
     if (e.code !== 'ENOENT') throw e;
   });
 };
-export const filePath = (companyId: string, file: string) => {
+/** Lee un archivo guardado; null si no existe. */
+export const readMedia = async (companyId: string, file: string): Promise<Buffer | null> => {
   if (!FILE_PATTERN.test(file)) throw new ValidationError('Archivo no válido');
-  return join(mediaRoot(), safeCompany(companyId), file);
+  if (mediaStorage() === 'mongodb') {
+    const blob = await MediaBlobModel.findOne({ companyId: safeCompany(companyId), file }).select('data');
+    return blob ? Buffer.from(blob.data) : null;
+  }
+  return readFile(join(mediaRoot(), safeCompany(companyId), file)).catch((e: NodeJS.ErrnoException) => {
+    if (e.code === 'ENOENT') return null;
+    throw e;
+  });
 };
 
 // URLs firmadas: permiten <img src> sin exponer el token de sesión; caducan y están ligadas a empresa y archivo.

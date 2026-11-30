@@ -38,8 +38,9 @@ export const sendPasswordResetEmail = async ({ to, name, resetUrl }: PasswordRes
   });
 
   if (!response.ok) {
-    const detail = await response.text();
-    console.error('Resend password reset failed:', response.status, detail);
+    // Solo el código y el tipo de error: el detalle de Resend puede incluir direcciones de correo.
+    const detail = (await response.json().catch(() => ({}))) as { name?: string };
+    console.error('Resend password reset failed:', response.status, detail.name ?? 'sin detalle');
     throw new Error('No fue posible enviar el correo de recuperación');
   }
 };

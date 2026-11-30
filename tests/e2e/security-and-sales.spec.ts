@@ -478,3 +478,26 @@ test('registers a model with photos from local files, persists them and deletes 
   await expect(page.getByText('Este modelo aún no tiene fotografías.')).toBeVisible();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 });
+
+test('password recovery screens: generic answer, invalid link and mismatched passwords', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('link', { name: '¿La olvidaste?' }).click();
+  await expect(page).toHaveURL(/forgot-password/);
+  await page.getByLabel('Correo electrónico').fill('nadie@e2e.invalid');
+  await page.getByRole('button', { name: 'Enviar enlace de recuperación' }).click();
+  // Misma respuesta exista o no la cuenta: no revela qué correos están registrados.
+  await expect(page.getByText('Si existe una cuenta activa con ese correo, recibirás instrucciones para restablecer tu contraseña')).toBeVisible();
+
+  await page.goto('/reset-password');
+  await expect(page.getByText('El enlace no es válido o está incompleto. Solicita uno nuevo.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Actualizar contraseña' })).toBeDisabled();
+
+  await page.goto('/reset-password?token=' + 'x'.repeat(43));
+  await page.getByLabel('Nueva contraseña').fill('ClaveNueva456');
+  await page.getByLabel('Confirmar contraseña').fill('ClaveDistinta789');
+  await page.getByRole('button', { name: 'Actualizar contraseña' }).click();
+  await expect(page.getByText('Las contraseñas no coinciden.')).toBeVisible();
+  await page.getByLabel('Confirmar contraseña').fill('ClaveNueva456');
+  await page.getByRole('button', { name: 'Actualizar contraseña' }).click();
+  await expect(page.getByText('El enlace de recuperación es inválido o ha expirado')).toBeVisible();
+});
