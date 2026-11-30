@@ -4,6 +4,7 @@ import { authenticate, requirePermission, requireAnyPermission } from '../middle
 import { validateBody } from '../middlewares/validate.js';
 import * as catalog from '../controllers/catalogController.js';
 import * as images from '../controllers/imageController.js';
+import * as lifecycle from '../controllers/productLifecycleController.js';
 import express from 'express';
 
 export const catalogRouter = Router();
@@ -107,3 +108,6 @@ catalogRouter.post('/images/:imageId/thumbnail', requireAnyPermission(['products
 catalogRouter.put('/images/:imageId', requirePermission('products.update'), rawImage('5mb'), images.replaceImage);
 catalogRouter.patch('/images/:imageId', requirePermission('products.update'), images.updateImage);
 catalogRouter.delete('/images/:imageId', requirePermission('products.update'), images.deleteImage);
+// Eliminación segura: solo sin historial ni existencias (si no, se archiva con PATCH isActive=false).
+catalogRouter.get('/models/:id/usage', requireAnyPermission(['products.read', 'products.update', 'products.delete']), lifecycle.modelUsage);
+catalogRouter.delete('/models/:id', requirePermission('products.delete'), lifecycle.deleteModel);

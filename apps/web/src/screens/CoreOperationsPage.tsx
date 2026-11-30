@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { ProductLifecycle } from '../components/ProductLifecycle';
 
 type Company = { _id: string; name: string };
 type Branch = { _id: string; name: string; companyId: Company | string };
@@ -683,11 +684,21 @@ export const CoreOperationsPage = ({
                             {x.sku} · ${x.price.toFixed(2)}
                           </span>
                         </div>
-                        {can('products.update') && (
-                          <button type="button" onClick={() => startProductEdit(x)}>
-                            Editar
-                          </button>
-                        )}
+                        <div className="btn-group">
+                          {can('products.update') && (
+                            <button type="button" onClick={() => startProductEdit(x)}>
+                              Editar
+                            </button>
+                          )}
+                          <ProductLifecycle
+                            kind="legacy"
+                            product={{ _id: x._id, name: x.name, isActive: x.isActive !== false }}
+                            canArchive={can('products.update')}
+                            canDelete={can('products.delete')}
+                            onArchived={load}
+                            onDeleted={load}
+                          />
+                        </div>
                       </>
                     )}
                   </article>

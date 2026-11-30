@@ -45,6 +45,19 @@ Para un modelo existente, ábrelo en **Calzado** y usa la sección **Fotografía
 
 Las fotos que subas desde la web se ven en Android y al revés.
 
+## Archivar o eliminar un modelo
+En **Calzado**, selecciona el modelo; en su encabezado están **Archivar** y **Eliminar**. Los productos del registro anterior tienen los mismos botones en *Registro anterior de productos y contactos*.
+
+- **Archivar** (requiere *Editar precios, variantes y fotografías*):
+  - Oculta el modelo del punto de venta y de la lista «Activos».
+  - Ventas, compras, existencias, fotos y reportes **no cambian**.
+  - Lo encuentras con el filtro **Inactivos** y lo recuperas con **Reactivar**.
+- **Eliminar** (requiere el permiso sensible *Eliminar productos sin historial*):
+  - Antes de borrar, JAFORA revisa el modelo.
+  - **Si no tiene historial** (ventas, compras, órdenes, movimientos, transferencias ni existencias), pide confirmación. Después lo borra definitivamente junto con sus variantes y fotografías y lo deja registrado en la bitácora.
+  - **Si tiene historial**, no se puede borrar, para que los comprobantes y reportes sigan siendo correctos. JAFORA explica el motivo (por ejemplo, «9 ventas, 6 compras») y ofrece **Archivar en su lugar**.
+- El administrador inicial (`*`) tiene ambos permisos. A otros roles se les otorga *Eliminar productos sin historial* en **Roles y permisos**; solo lo puede otorgar quien ya lo tiene.
+
 ## Vender (punto de venta)
 1. Elige la sucursal.
 2. Busca el modelo por nombre, SKU o código de barras, o reconócelo por la foto.

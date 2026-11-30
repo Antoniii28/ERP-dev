@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { authenticate, requirePermission } from '../middlewares/auth.js';
 import { ValidationError } from '../middlewares/errorHandler.js';
 import * as c from '../controllers/coreOperationsController.js';
+import * as lifecycle from '../controllers/productLifecycleController.js';
 
 export const coreOperationsRouter = Router();
 const validate =
@@ -111,6 +112,18 @@ coreOperationsRouter.patch(
   requirePermission('products.update'),
   validate(product.partial().extend({ isActive: z.boolean().optional() })),
   c.updateProduct,
+);
+coreOperationsRouter.get(
+  '/products/:id/usage',
+  authenticate,
+  requirePermission('products.read'),
+  lifecycle.legacyProductUsage,
+);
+coreOperationsRouter.delete(
+  '/products/:id',
+  authenticate,
+  requirePermission('products.delete'),
+  lifecycle.deleteLegacyProduct,
 );
 coreOperationsRouter.get(
   '/inventory',

@@ -78,7 +78,7 @@ const adminPermissions = [
   'users.read', 'users.create', 'users.update', 'roles.read', 'roles.create', 'roles.update',
   'companies.read', 'companies.update', 'branches.read', 'branches.create', 'branches.update',
   'customers.read', 'customers.create', 'customers.update', 'suppliers.read', 'suppliers.create', 'suppliers.update',
-  'products.read', 'products.create', 'products.update', 'inventory.read', 'inventory.update', 'inventory.transfer',
+  'products.read', 'products.create', 'products.update', 'products.delete', 'inventory.read', 'inventory.update', 'inventory.transfer',
   'sales.read', 'sales.create', 'sales.cancel', 'sales.return', 'purchases.read', 'purchases.create', 'purchases.receive', 'purchases.cancel',
   'finance.read', 'finance.create', 'reports.read', 'crm.read', 'crm.create', 'crm.update',
 ];
@@ -101,8 +101,9 @@ if (!branches.length)
   ]);
 // Roles y cuentas: se crean si faltan; en cada arranque las contraseñas sintéticas se renuevan.
 for (const account of accounts) {
+  // Los roles DEMO son sintéticos: sus permisos se sincronizan en cada arranque (p. ej. al añadir products.delete).
   const role =
-    (await RoleModel.findOne({ companyId: company._id, name: account.roleName })) ??
+    (await RoleModel.findOneAndUpdate({ companyId: company._id, name: account.roleName }, { permissions: rolePermissions[account.roleName] }, { returnDocument: 'after' })) ??
     (await RoleModel.create({ companyId: company._id, name: account.roleName, permissions: rolePermissions[account.roleName] }));
   const existing = await UserModel.findOne({ email: account.email });
   if (existing) {

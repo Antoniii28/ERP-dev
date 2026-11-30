@@ -3,6 +3,15 @@
 Rama de trabajo: `feature/professional-ux-redesign`. Fechas en hora de Ciudad de México.
 
 ## 2026-11-30 — Cierre de entrega
+- **Productos: archivar, reactivar y eliminar de forma segura.** Aplica a los modelos de Calzado y a los productos del registro anterior.
+  - Antes no había eliminación y desactivar solo era una casilla dentro de «Editar».
+  - Ahora hay botones visibles. La eliminación usa el permiso nuevo `products.delete` y pide confirmación.
+  - **Solo se puede eliminar un producto sin historial** (ventas, compras, órdenes, movimientos, transferencias) **y sin existencias**. Si tiene historial, se rechaza (409) y se ofrece archivar.
+  - Al eliminar se borran también sus variantes, fotografías (registros y archivos) y reservas de SKU, y queda registrado en la bitácora.
+  - Endpoints nuevos:
+    - `GET` y `DELETE /catalog/models/:id/usage` y `/catalog/models/:id`;
+    - `GET` y `DELETE /products/:id/usage` y `/products/:id`.
+- **Calzado:** mientras cargan las existencias, la columna «Pares» muestra «…» en vez de un «0» engañoso.
 - **Fotografías en producción:** nuevo modo `MEDIA_STORAGE=mongodb` (colección `mediablobs`).
   - Es el modo por omisión en producción sin `MEDIA_DIR`, porque el disco de Render se borra al reiniciar.
   - Sin servicios ni costos nuevos.

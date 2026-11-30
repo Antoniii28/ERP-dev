@@ -1,10 +1,11 @@
 import type { FootwearModel, FootwearVariant, PagedResult } from '@erp/types';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { fetchAllBalances } from './PosPage';
 import { Photo, PhotoDropzone, PhotoManager, MAX_PHOTOS, preparePhoto, uploadPhoto } from '../components/PhotoManager';
 import { useWorkspace } from '../auth/WorkspaceContext';
+import { ProductLifecycle } from '../components/ProductLifecycle';
 import {
   Alert,
   Badge,
@@ -65,7 +66,8 @@ export const CatalogPage = () => {
   const [styleDrawer, setStyleDrawer] = useState<null | 'new' | Style>(params.get('nuevo') ? 'new' : null);
   const [variantDrawer, setVariantDrawer] = useState<null | 'new' | Variant>(null);
   const [curveDrawer, setCurveDrawer] = useState(false);
-  const [pairs, setPairs] = useState<Map<string, { units: number; low: number }>>(new Map());
+  // null mientras se consultan las existencias: así no se muestra «0» como si fuera un dato.
+  const [pairs, setPairs] = useState<Map<string, { units: number; low: number }> | null>(null);
   const generation = useRef(0);
 
   const load = useCallback(async () => {
@@ -226,8 +228,8 @@ export const CatalogPage = () => {
                       </td>
                       <td className="hide-phone">{m.category}</td>
                       <td className="num">
-                        <span className="strong">{number(pairs.get(m._id)?.units ?? 0)}</span>
-                        {(pairs.get(m._id)?.low ?? 0) > 0 && <span className="table__sub" style={{ color: 'var(--warning)' }}>{pairs.get(m._id)!.low} por reponer</span>}
+                        {pairs ? <span className="strong">{number(pairs.get(m._id)?.units ?? 0)}</span> : <span className="muted" aria-label="Cargando pares">…</span>}
+                        {(pairs?.get(m._id)?.low ?? 0) > 0 && <span className="table__sub" style={{ color: 'var(--warning)' }}>{pairs!.get(m._id)!.low} por reponer</span>}
                       </td>
                       <td>{m.isActive ? <Badge tone="success">Activo</Badge> : <Badge>Inactivo</Badge>}</td>
                     </tr>
@@ -259,6 +261,23 @@ export const CatalogPage = () => {
             canEdit={update}
             canCreate={create}
             onClose={() => setSelected(null)}
+            actions={
+              <ProductLifecycle
+                key={selected._id}
+                kind="style"
+                product={selected}
+                canArchive={update}
+                canDelete={ws.can('products.delete')}
+                onArchived={async (isActive) => {
+                  setSelected({ ...selected, isActive });
+                  await load();
+                }}
+                onDeleted={async () => {
+                  setSelected(null);
+                  await load();
+                }}
+              />
+            }
             onEditModel={() => setStyleDrawer(selected)}
             onAddVariant={() => setVariantDrawer('new')}
             onAddCurve={() => setCurveDrawer(true)}
@@ -340,6 +359,7 @@ const ModelDetail = ({
   canEdit,
   canCreate,
   onClose,
+  actions,
   onEditModel,
   onAddVariant,
   onAddCurve,
@@ -354,6 +374,7 @@ const ModelDetail = ({
   canEdit: boolean;
   canCreate: boolean;
   onClose: () => void;
+  actions?: ReactNode;
   onEditModel: () => void;
   onAddVariant: () => void;
   onAddCurve: () => void;
@@ -399,7 +420,8 @@ const ModelDetail = ({
             </div>
           </div>
         </div>
-        <div className="btn-group" style={{ flexWrap: 'nowrap' }}>
+        <div className="btn-group" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {actions}
           {canEdit && (
             <button className="btn btn--sm" onClick={onEditModel}>
               <Icon name="edit" /> Editar

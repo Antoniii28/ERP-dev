@@ -19,7 +19,8 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     items: [
       { id: 'products.read', label: 'Consultar modelos, tallas y fotografías' },
       { id: 'products.create', label: 'Registrar modelos, variantes y fotografías' },
-      { id: 'products.update', label: 'Editar precios, variantes y fotografías', hint: 'Incluye reemplazar y eliminar fotografías' },
+      { id: 'products.update', label: 'Editar precios, variantes y fotografías', hint: 'Incluye archivar y reactivar modelos, y eliminar fotografías' },
+      { id: 'products.delete', label: 'Eliminar productos sin historial', hint: 'Solo si no tienen ventas, compras, movimientos ni existencias', sensitive: true },
     ],
   },
   {
