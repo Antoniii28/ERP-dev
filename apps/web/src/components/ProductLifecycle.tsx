@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../auth/AuthContext';
 import { Alert, Dialog, useToast } from './ui';
 import { Icon } from './ui/Icon';
@@ -92,12 +93,14 @@ export const ProductLifecycle = ({
           <Icon name="trash" /> Eliminar
         </button>
       )}
-      {error && !usage && (
+      {/* Portal: el diálogo no hereda estilos de la lista donde está el botón (p. ej. el registro anterior). */}
+      {error && !usage && createPortal(
         <Dialog title="No se completó la acción" onClose={close}>
           <Alert tone="error">{error}</Alert>
-        </Dialog>
+        </Dialog>,
+        document.body,
       )}
-      {usage && (
+      {usage && createPortal(
         <Dialog title={usage.eliminable ? `¿Eliminar «${product.name}»?` : `«${product.name}» no se puede eliminar`} onClose={close}>
           <div className="stack">
             {usage.eliminable ? (
@@ -134,7 +137,8 @@ export const ProductLifecycle = ({
               )}
             </div>
           </div>
-        </Dialog>
+        </Dialog>,
+        document.body,
       )}
     </>
   );

@@ -684,7 +684,7 @@ export const CoreOperationsPage = ({
                             {x.sku} · ${x.price.toFixed(2)}
                           </span>
                         </div>
-                        <div className="btn-group">
+                        <div className="btn-group" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                           {can('products.update') && (
                             <button type="button" onClick={() => startProductEdit(x)}>
                               Editar
