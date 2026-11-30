@@ -2,7 +2,14 @@
 
 Rama de trabajo: `feature/professional-ux-redesign`. Fechas en hora de Ciudad de México.
 
-## 2026-11-30 — Cierre de entrega
+## 2026-11-30 — Segunda etapa: protección del último administrador
+- **Regla nueva, validada en la API:** ninguna operación puede dejar a una empresa sin administradores activos. «Administrador» es quien suma, con sus roles activos de la empresa, `users.update` y `roles.update`.
+  - Aplica a desactivar un usuario, cambiar sus roles, desactivar un rol o quitarle permisos.
+  - Respuesta: 409 con `code: LAST_ADMIN`.
+- **Nadie puede quitarse a sí mismo la capacidad administrativa** ni desactivar su propia cuenta (409, `SELF_LOCKOUT`).
+- **Cambios simultáneos:** cada cambio corre en una transacción que incrementa un contador de la empresa (`Company.adminGuard`). Si dos cambios coinciden, solo uno se aplica.
+- **Bitácora:** los intentos bloqueados se registran como `security.admin_guard.blocked`, con la operación y el motivo.
+
 - **Productos: archivar, reactivar y eliminar de forma segura.** Aplica a los modelos de Calzado y a los productos del registro anterior.
   - Antes no había eliminación y desactivar solo era una casilla dentro de «Editar».
   - Ahora hay botones visibles. La eliminación usa el permiso nuevo `products.delete` y pide confirmación.

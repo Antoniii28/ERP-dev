@@ -81,6 +81,8 @@ export const errorHandler = (
     success: false,
     data: null,
     message: publicMessage,
+    // Código estable para reglas de negocio que la interfaz debe explicar (p. ej. LAST_ADMIN).
+    ...(error.name === 'AdminGuardError' ? { code: (error as Error & { code?: string }).code } : {}),
     ...(process.env.NODE_ENV !== 'production' && statusCode >= 500 ? { stack: error.stack } : {}),
   });
 };

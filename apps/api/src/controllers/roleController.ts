@@ -1,9 +1,10 @@
 import type { NextFunction, Response } from 'express';
-import { isValidObjectId } from 'mongoose';
+import { isValidObjectId, type ClientSession } from 'mongoose';
 import type { AuthRequest } from '../middlewares/auth.js';
 import { AuthorizationError, ValidationError } from '../middlewares/errorHandler.js';
 import { RoleModel } from '../models/Role.js';
 import { writeAudit } from '../services/auditService.js';
+import { withAdminGuard } from '../services/adminGuard.js';
 import {
   assertDelegable,
   ensureActiveCompany,
@@ -76,11 +77,16 @@ export const updateRole = async (req: AuthRequest, res: Response, next: NextFunc
     const updates: Record<string, unknown> = {};
     for (const key of ['name', 'description', 'permissions', 'isActive'] as const)
       if (req.body[key] !== undefined) updates[key] = req.body[key];
-    const role = await RoleModel.findOneAndUpdate(
-      filter,
-      { $set: updates },
-      { returnDocument: 'after', runValidators: true },
-    ).lean();
+    const apply = (session?: ClientSession) =>
+      RoleModel.findOneAndUpdate(filter, { $set: updates }, { returnDocument: 'after', runValidators: true, session }).lean();
+    // Desactivar el rol o quitarle permisos puede dejar a la empresa (o a quien actúa) sin capacidad administrativa.
+    const role =
+      target.companyId && (req.body.isActive === false || req.body.permissions !== undefined)
+        ? await withAdminGuard(
+            { actorId: actor.userId, actorCompanyId: actor.companyId, companyId: String(target.companyId), operation: req.body.isActive === false ? 'role.deactivate' : 'role.permissions', entityType: 'Role', entityId: String(target._id) },
+            (session) => apply(session),
+          )
+        : await apply();
     await writeAudit({
       actorId: actor.userId,
       companyId: target.companyId ? String(target.companyId) : null,

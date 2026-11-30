@@ -9,6 +9,8 @@ const companySchema = new Schema({
   /** Zona horaria IANA del negocio para periodos y agrupaciones diarias. */
   timezone: { type: String, default: 'America/Mexico_City', trim: true },
   isActive: { type: Boolean, default: true },
+  /** Contador interno: serializa los cambios que afectan a los administradores de la empresa. */
+  adminGuard: { type: Number, default: 0, select: false },
 }, { timestamps: true });
 
 companySchema.index({ name: 1 });

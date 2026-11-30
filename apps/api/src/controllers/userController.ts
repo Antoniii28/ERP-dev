@@ -1,5 +1,5 @@
 import type { NextFunction, Response } from 'express';
-import { isValidObjectId } from 'mongoose';
+import { isValidObjectId, type ClientSession } from 'mongoose';
 import type { AuthRequest } from '../middlewares/auth.js';
 import { AuthorizationError, ValidationError } from '../middlewares/errorHandler.js';
 import { RoleModel } from '../models/Role.js';
@@ -7,6 +7,7 @@ import { UserModel } from '../models/User.js';
 import { CompanyModel } from '../models/Company.js';
 import { hashPassword } from '../utils/security.js';
 import { writeAudit } from '../services/auditService.js';
+import { AdminGuardError, withAdminGuard } from '../services/adminGuard.js';
 import {
   assertDelegable,
   ensureActiveCompany,
@@ -142,22 +143,35 @@ export const updateUser = async (req: AuthRequest, res: Response, next: NextFunc
       req.body.password !== undefined ||
       req.body.isActive !== undefined ||
       req.body.roleIds !== undefined;
-    const user = await UserModel.findOneAndUpdate(
-      filter,
-      {
-        $set: updates,
-        ...(invalidate
-          ? {
-              $inc: { sessionVersion: 1 },
-              $unset: { refreshTokenHash: 1, passwordResetTokenHash: 1, passwordResetExpiresAt: 1 },
-            }
-          : {}),
-      },
-      { returnDocument: 'after', runValidators: true },
-    )
-      .populate('roleIds', 'name permissions')
-      .select(publicFields)
-      .lean();
+    if (req.body.isActive === false && String(target._id) === actor.userId) {
+      await writeAudit({ actorId: actor.userId, companyId: targetCompany, action: 'security.admin_guard.blocked', entityType: 'User', entityId: target._id, metadata: { operation: 'user.deactivate.self', reason: 'SELF_LOCKOUT' } });
+      throw new AdminGuardError('No puedes desactivar tu propia cuenta. Pide a otro administrador que lo haga.', 'SELF_LOCKOUT');
+    }
+    const apply = (session?: ClientSession) =>
+      UserModel.findOneAndUpdate(
+        filter,
+        {
+          $set: updates,
+          ...(invalidate
+            ? {
+                $inc: { sessionVersion: 1 },
+                $unset: { refreshTokenHash: 1, passwordResetTokenHash: 1, passwordResetExpiresAt: 1 },
+              }
+            : {}),
+        },
+        { returnDocument: 'after', runValidators: true, session },
+      )
+        .populate('roleIds', 'name permissions')
+        .select(publicFields)
+        .lean();
+    // Desactivar o cambiar roles puede dejar a la empresa sin administradores: se valida en el servidor.
+    const affectsAdmins = targetCompany && (req.body.isActive === false || req.body.roleIds !== undefined);
+    const user = affectsAdmins
+      ? await withAdminGuard(
+          { actorId: actor.userId, actorCompanyId: actor.companyId, companyId: targetCompany, operation: req.body.isActive === false ? 'user.deactivate' : 'user.roles', entityType: 'User', entityId: String(target._id) },
+          (session) => apply(session),
+        )
+      : await apply();
     await writeAudit({
       actorId: actor.userId,
       companyId: targetCompany,

@@ -58,6 +58,12 @@ En **Calzado**, selecciona el modelo; en su encabezado están **Archivar** y **E
   - **Si tiene historial**, no se puede borrar, para que los comprobantes y reportes sigan siendo correctos. JAFORA explica el motivo (por ejemplo, «9 ventas, 6 compras») y ofrece **Archivar en su lugar**.
 - El administrador inicial (`*`) tiene ambos permisos. A otros roles se les otorga *Eliminar productos sin historial* en **Roles y permisos**; solo lo puede otorgar quien ya lo tiene.
 
+## Usuarios y roles: protección de la administración
+JAFORA impide quedarse sin nadie que administre la empresa:
+- No se puede desactivar al último administrador ni cambiarle el rol, ni desactivar o recortar el rol que administra, si con eso nadie quedaría con permisos para editar usuarios y roles.
+- Tampoco puedes desactivar tu propia cuenta ni quitarte esos permisos. Lo hace otro administrador.
+- La pantalla explica el motivo. El intento queda registrado en la bitácora.
+
 ## Vender (punto de venta)
 1. Elige la sucursal.
 2. Busca el modelo por nombre, SKU o código de barras, o reconócelo por la foto.
