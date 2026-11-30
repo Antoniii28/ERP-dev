@@ -2,6 +2,21 @@
 
 Rama de trabajo: `feature/professional-ux-redesign`. Fechas en hora de Ciudad de México.
 
+## 2026-11-30 — Auditoría de zapatería: alta de usuarios y confirmación de contraseña
+- **Defecto corregido: no se podía crear un administrador de empresa.**
+  - Causa: las empresas nacían sin roles y el único «Administrador» era el global de plataforma (`*`), que la API rechaza con razón para usuarios de empresa.
+  - Ahora cada empresa nueva nace con 4 roles base («Administrador de empresa», «Vendedor», «Encargado de inventario», «Consulta»), sin `*`.
+  - Para empresas existentes hay `POST /roles/base` y el botón «Crear roles base para esta empresa».
+- **Defecto corregido:** se podía crear un usuario de empresa sin roles. Ahora la API y el formulario exigen al menos uno.
+- **Formulario de usuarios:** ya no ofrece el rol global para usuarios nuevos; pide elegir primero la empresa.
+- **Confirmar contraseña:** en el alta y edición de usuarios y en restablecer contraseña.
+  - Botón para mostrar u ocultar; mensaje «Las contraseñas no coinciden».
+  - La confirmación no se envía a la API.
+- **Pluralización:** «1 par» en el historial de contactos y en Compras.
+- **Herramientas de QA:**
+  - `scripts/qa-server.ts`: entorno vacío y aislado.
+  - `scripts/qa-zapateria.ts`: recorrido de zapatería con navegador. Informe en `docs/qa/auditoria-zapateria-2026-11-30.md`.
+
 ## 2026-11-30 — Segunda etapa: clientes y proveedores
 - **Archivar y reactivar.** Botones en el panel de cada cliente o proveedor, bajo «Mantenimiento del registro».
   - Usan el permiso `*.update` y la ruta existente `PATCH {isActive}`.

@@ -68,6 +68,13 @@ Abre el cliente o proveedor (**Clientes** o **Proveedores** → **Editar**). Aba
   - Pide confirmación y es **permanente**.
   - Si tiene historial, JAFORA explica el motivo (por ejemplo, «7 ventas y 1 seguimiento») y ofrece **Archivar en su lugar**.
 
+## Dar de alta usuarios
+1. En **Usuarios**, pulsa **Nuevo usuario**.
+2. Si administras la plataforma, elige primero la **empresa**. Solo verás los roles de esa empresa.
+3. Si la empresa todavía no tiene roles, pulsa **Crear roles base para esta empresa**. Se crean «Administrador de empresa», «Vendedor», «Encargado de inventario» y «Consulta». Las empresas nuevas ya nacen con ellos.
+4. Escribe la contraseña dos veces (**Contraseña** y **Confirmar contraseña**, mínimo 8 caracteres). El ojo la muestra u oculta. Si no coinciden, aparece «Las contraseñas no coinciden» y no se guarda.
+5. Marca al menos un rol. Un **Administrador de empresa** administra solo su empresa: no es administrador de plataforma.
+
 ## Usuarios y roles: protección de la administración
 JAFORA impide quedarse sin nadie que administre la empresa:
 - No se puede desactivar al último administrador ni cambiarle el rol, ni desactivar o recortar el rol que administra, si con eso nadie quedaría con permisos para editar usuarios y roles.
