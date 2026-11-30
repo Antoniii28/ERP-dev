@@ -122,24 +122,20 @@ No cambies nada hasta completar las fases A y B. Cada paso indica qué revisar y
 
 1. Instala las *MongoDB Database Tools*: `scoop install mongodb-database-tools`, o el MSI oficial de mongodb.com.
 2. En Atlas → *Network Access*, añade tu IP actual como entrada **temporal** de un día.
-3. Haz el volcado en PowerShell 7 (`pwsh`; `-MaskInput` no existe en Windows PowerShell 5.1), desde `C:\ERP`. La URI no queda en el historial:
-```powershell
-New-Item -ItemType Directory -Force C:\JAFORA-RESPALDOS | Out-Null
-$env:DB_COUNTS_URI = Read-Host -MaskInput 'URI de producción'
-npx tsx scripts/db-counts.ts C:\JAFORA-RESPALDOS\conteo-produccion.json
-mongodump --uri $env:DB_COUNTS_URI --archive=C:\JAFORA-RESPALDOS\jafora-prod-2026-11-30.archive.gz --gzip
-Remove-Item Env:DB_COUNTS_URI
-```
-4. **Verifica que la copia se puede restaurar**, en una base temporal local, nunca en producción:
-```powershell
-npm run db:memory          # en otra terminal; copia la URI local que imprime
-$env:DB_COUNTS_URI = '<URI local que imprimió>'
-mongorestore --uri $env:DB_COUNTS_URI --archive=C:\JAFORA-RESPALDOS\jafora-prod-2026-11-30.archive.gz --gzip
-npx tsx scripts/db-counts.ts C:\JAFORA-RESPALDOS\conteo-restaurado.json
-```
-   - **Esperado:** en ambos JSON, las mismas colecciones con los mismos documentos y el mismo `total` (`basesVisibles` muestra en qué base están los datos).
-   - Cierra `db:memory` con Ctrl+C.
-   - Guarda el `.archive.gz` fuera de OneDrive y del repositorio, porque contiene datos reales.
+3. **Conteo y volcado (solo lectura):** ejecuta en `pwsh` el script `C:\JAFORA-RESPALDOS-conteo-y-respaldo-produccion.ps1`. Hace lo siguiente:
+   - pide la URI de Atlas sin mostrarla;
+   - cuenta los documentos e índices de **todas** las bases visibles (`scripts/db-counts.ts`);
+   - crea `jafora-prod-<fecha>.archive.gz` con `mongodump --gzip --quiet` y registra su SHA-256;
+   - borra la URI de la memoria.
+4. **Restauración y comparación:** el script `2-restaurar-y-comparar.ps1` hace lo siguiente:
+   - comprueba el SHA-256;
+   - arranca una base temporal **local** en memoria y se niega si no es `127.0.0.1`;
+   - restaura el volcado y lo vuelve a contar;
+   - compara con `db-counts --compare`, sin conectarse a producción.
+   - **Esperado:** `RESPALDO VERIFICADO`. Si sale `NO COINCIDE`, no continúes con Render.
+5. Retira la IP temporal de Atlas en *Network Access*.
+   - El `.archive.gz` contiene datos reales: guárdalo fuera de OneDrive y del repositorio. `C:\JAFORA-RESPALDOS` está fuera de ambos.
+   - El procedimiento se ensayó el 30/11 con la base sintética de la demo: 2425 documentos en 22 colecciones coincidieron, y una diferencia provocada a propósito se detectó.
 
 ### Fase C — API (cuando lo confirmes)
 1. Si falta algo del paso A3, corrígelo antes. Añade `MEDIA_STORAGE` = `mongodb`, que es opcional pero explícito.
