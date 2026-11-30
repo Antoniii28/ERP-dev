@@ -19,6 +19,7 @@ import {
   errorText,
   folio,
   money,
+  pairs,
   useToast,
 } from '../components/ui';
 import { refId, type TradeDoc } from './SalesPage';
@@ -379,7 +380,7 @@ const ContactDrawer = ({
                 <div className="list__item" key={d._id}>
                   <span className="list__main">
                     <span className="list__title">
-                      #{folio(d._id)} · {d.items.reduce((a, i) => a + i.quantity, 0)} pares
+                      #{folio(d._id)} · {pairs(d.items.reduce((a, i) => a + i.quantity, 0))}
                     </span>
                     <span className="list__sub">{dateShort(d.createdAt)}</span>
                   </span>

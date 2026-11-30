@@ -80,6 +80,8 @@ export const createUser = async (req: AuthRequest, res: Response, next: NextFunc
     await ensureActiveCompany(companyId ?? undefined);
     if (await UserModel.exists({ email: email.toLowerCase() }))
       throw new ValidationError('El correo ya está registrado');
+    // Un usuario de empresa sin roles entra pero no puede hacer nada: se exige al menos uno.
+    if (companyId && !roleIds.length) throw new ValidationError('Asigna al menos un rol de la empresa al usuario');
     await validateRoleAssignment(actor, roleIds, companyId);
     const user = await UserModel.create({
       username,
@@ -135,6 +137,7 @@ export const updateUser = async (req: AuthRequest, res: Response, next: NextFunc
       updates.email = email;
     }
     if (req.body.roleIds !== undefined) {
+      if (targetCompany && !req.body.roleIds.length) throw new ValidationError('Asigna al menos un rol de la empresa al usuario');
       await validateRoleAssignment(actor, req.body.roleIds, targetCompany);
       updates.roleIds = req.body.roleIds;
     }

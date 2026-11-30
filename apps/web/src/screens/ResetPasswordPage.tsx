@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 
 import { BrandLogo } from '../components/BrandLogo';
 import { Alert } from '../components/ui';
+import { PasswordFields, passwordConfirmError } from '../components/PasswordFields';
 import { AuthLayout } from './LoginPage';
 
 const API = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api/v1';
@@ -19,7 +20,8 @@ export const ResetPasswordPage = () => {
   const submit = async (event: FormEvent) => {
     event.preventDefault(); setError(''); setMessage('');
     if (!token) { setError('El enlace de recuperación no contiene un token válido.'); return; }
-    if (password !== confirm) { setError('Las contraseñas no coinciden.'); return; }
+    const mismatch = passwordConfirmError(password, confirm);
+    if (mismatch) { setError(mismatch); return; }
     setSubmitting(true);
     try {
       const response = await fetch(`${API}/auth/reset-password`, {
@@ -45,14 +47,17 @@ export const ResetPasswordPage = () => {
           <p className="muted">Debe tener al menos 8 caracteres.</p>
         </div>
         {!token && <Alert tone="warning">El enlace no es válido o está incompleto. Solicita uno nuevo.</Alert>}
-        <label className="field">
-          Nueva contraseña
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={8} maxLength={128} required />
-        </label>
-        <label className="field">
-          Confirmar contraseña
-          <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" minLength={8} maxLength={128} required />
-        </label>
+        <PasswordFields
+          idPrefix="reset"
+          stacked
+          label="Nueva contraseña"
+          hint="Mínimo 8 caracteres."
+          required
+          password={password}
+          confirm={confirm}
+          onPassword={setPassword}
+          onConfirm={setConfirm}
+        />
         {message && <Alert tone="success">{message} <Link to="/login">Iniciar sesión</Link></Alert>}
         {error && <Alert tone="error">{error}</Alert>}
         <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={submitting || !token}>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { useAuth } from '../auth/AuthContext';
 import { useWorkspace } from '../auth/WorkspaceContext';
 import { Alert, Badge, Dialog, Drawer, Empty, Icon, PageHead, SearchInput, SkeletonRows, errorText, useToast } from '../components/ui';
+import { PasswordFields, passwordConfirmError } from '../components/PasswordFields';
 
 type Role = { _id: string; name: string; companyId?: string | null };
 type User = {
@@ -183,6 +184,7 @@ export const UsersPage = () => {
         <UserForm
           target={editing === 'new' ? null : editing}
           lookups={lookups}
+          onLookupsChanged={load}
           onClose={() => setEditing(null)}
           onSaved={async (message) => {
             setEditing(null);
@@ -195,8 +197,12 @@ export const UsersPage = () => {
   );
 };
 
-const UserForm = ({ target, lookups, onClose, onSaved }: { target: User | null; lookups: Lookups; onClose: () => void; onSaved: (m: string) => Promise<void> }) => {
+const UserForm = ({ target, lookups, onLookupsChanged, onClose, onSaved }: { target: User | null; lookups: Lookups; onLookupsChanged: () => Promise<void>; onClose: () => void; onSaved: (m: string) => Promise<void> }) => {
   const { user, api } = useAuth();
+  const ws = useWorkspace();
+  // La confirmación vive solo aquí: nunca forma parte del cuerpo que se envía a la API.
+  const [confirm, setConfirm] = useState('');
+  const [creatingRoles, setCreatingRoles] = useState(false);
   const [form, setForm] = useState<Form>(
     target
       ? { ...empty, username: target.username, email: target.email, firstName: target.firstName ?? '', lastName: target.lastName ?? '', companyId: target.companyId ?? '', roleIds: target.roleIds.map((r) => r._id) }
@@ -205,12 +211,30 @@ const UserForm = ({ target, lookups, onClose, onSaved }: { target: User | null; 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const companyId = form.companyId || user?.companyId || '';
-  const roles = lookups.roles.filter((role) => (role.companyId ?? '') === companyId);
+  // Roles de la empresa elegida. Los roles globales (plataforma, «*») solo aparecen al editar una cuenta de plataforma:
+  // nunca se ofrecen para un usuario de empresa, porque la API los rechaza con razón.
+  const editingPlatformAccount = Boolean(target && !target.companyId && !companyId);
+  const roles = companyId || editingPlatformAccount ? lookups.roles.filter((role) => (role.companyId ?? '') === companyId) : [];
+  const createBaseRoles = async () => {
+    setCreatingRoles(true);
+    setError('');
+    try {
+      await api('/roles/base', { method: 'POST', body: JSON.stringify(user?.companyId ? {} : { companyId }) });
+      await onLookupsChanged();
+    } catch (e) {
+      setError(errorText(e, 'No fue posible crear los roles base.'));
+    } finally {
+      setCreatingRoles(false);
+    }
+  };
   const companyLocked = Boolean(user?.companyId) || Boolean(target && (target.companyId || target._id === user?.id));
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving) return;
+    const mismatch = passwordConfirmError(form.password, confirm);
+    if (mismatch) return setError(mismatch);
+    if (companyId && !form.roleIds.length) return setError('Selecciona al menos un rol de la empresa.');
     setSaving(true);
     setError('');
     try {
@@ -258,18 +282,16 @@ const UserForm = ({ target, lookups, onClose, onSaved }: { target: User | null; 
               <input required type="email" value={form.email} onChange={set('email')} autoComplete="off" />
             </label>
           </div>
-          <div className="field">
-            <label htmlFor="user-password">
-              <span>
-                {target ? 'Nueva contraseña (opcional)' : 'Contraseña'}
-                {!target && <span className="field__req" aria-hidden="true" />}
-              </span>
-            </label>
-            <input id="user-password" aria-describedby="user-password-hint" type="password" required={!target} minLength={8} maxLength={128} autoComplete="new-password" value={form.password} onChange={set('password')} />
-            <span className="field__hint" id="user-password-hint">
-              {target ? 'Déjala vacía para conservar la actual.' : 'Mínimo 8 caracteres. Compártela en persona.'}
-            </span>
-          </div>
+          <PasswordFields
+            idPrefix="user"
+            label={target ? 'Nueva contraseña (opcional)' : 'Contraseña'}
+            hint={target ? 'Déjala vacía para conservar la actual.' : 'Mínimo 8 caracteres. Compártela en persona.'}
+            required={!target}
+            password={form.password}
+            confirm={confirm}
+            onPassword={(password) => setForm({ ...form, password })}
+            onConfirm={setConfirm}
+          />
         </div>
         <div className="form-section">
           <span className="form-section__title">Empresa y rol</span>
@@ -298,7 +320,19 @@ const UserForm = ({ target, lookups, onClose, onSaved }: { target: User | null; 
                 {role.name}
               </label>
             ))}
-            {!roles.length && <p className="muted small">No hay roles disponibles para esta empresa. Créalos en Roles y permisos.</p>}
+            {!companyId && !editingPlatformAccount && <p className="muted small">Elige primero la empresa para ver sus roles.</p>}
+            {companyId && !roles.length && (
+              <div className="stack" style={{ gap: 6 }}>
+                <p className="muted small">Esta empresa todavía no tiene roles.</p>
+                {ws.can('roles.create') ? (
+                  <button type="button" className="btn btn--sm" disabled={creatingRoles} onClick={() => void createBaseRoles()}>
+                    <Icon name="shield" /> {creatingRoles ? 'Creando…' : 'Crear roles base para esta empresa'}
+                  </button>
+                ) : (
+                  <p className="muted small">Pide a un administrador que los cree en Roles y permisos.</p>
+                )}
+              </div>
+            )}
           </fieldset>
         </div>
         {error && <Alert tone="error">{error}</Alert>}

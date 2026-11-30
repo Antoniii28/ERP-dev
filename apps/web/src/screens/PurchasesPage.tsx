@@ -17,6 +17,7 @@ import {
   errorText,
   folio,
   money,
+  pairs,
   useDebounced,
   useToast,
 } from '../components/ui';
@@ -176,7 +177,7 @@ export const PurchasesPage = () => {
                         <td>{o.supplierId?.name ?? <span className="muted">Sin proveedor</span>}</td>
                         <td style={{ minWidth: 120 }}>
                           <span className="small">
-                            {got} de {asked} pares
+                            {got} de {pairs(asked)}
                           </span>
                           <div className="bar-list__track" style={{ marginTop: 3 }} aria-hidden="true">
                             <div className="bar-list__fill" style={{ width: (asked ? (got / asked) * 100 : 0) + '%' }} />
@@ -612,7 +613,7 @@ const PurchaseComposer = ({
         <div className="card">
           <div className="card__head" style={{ minHeight: 40 }}>
             <h3>{mode === 'order' ? 'Artículos a pedir' : 'Artículos recibidos'}</h3>
-            <span className="muted small">{lines.reduce((s, l) => s + l.quantity, 0)} pares</span>
+            <span className="muted small">{pairs(lines.reduce((s, l) => s + l.quantity, 0))}</span>
           </div>
           {lines.length ? (
             <div className="table-wrap">

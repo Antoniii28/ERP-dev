@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 
-import { createRole, listRoles, updateRole } from '../controllers/roleController.js';
+import { createBaseRoles, createRole, listRoles, updateRole } from '../controllers/roleController.js';
 import { authenticate, requirePermission } from '../middlewares/auth.js';
 import { ValidationError } from '../middlewares/errorHandler.js';
 
@@ -30,6 +30,7 @@ const createSchema = z.object({
 const updateSchema = createSchema.partial().extend({ isActive: z.boolean().optional() });
 
 rolesRouter.get('/', authenticate, requirePermission('roles.read'), listRoles);
+rolesRouter.post('/base', authenticate, requirePermission('roles.create'), validate(z.object({ companyId: z.string().optional() })), createBaseRoles);
 rolesRouter.post(
   '/',
   authenticate,

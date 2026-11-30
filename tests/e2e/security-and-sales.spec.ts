@@ -93,7 +93,17 @@ test('platform provisions a user with an explicit company and role', async ({ pa
     .getByLabel('Correo', { exact: true })
     .fill('new-' + testInfo.project.name + '@e2e.invalid');
   await form.getByLabel('Contraseña', { exact: true }).fill('SyntheticE2E123');
+  // Confirmación distinta: no se envía y se explica.
+  await form.getByLabel('Confirmar contraseña', { exact: true }).fill('OtraClave999');
   await form.getByLabel('Vendedor E2E', { exact: true }).check();
+  await form.getByRole('button', { name: 'Crear usuario' }).click();
+  await expect(form.getByText('Las contraseñas no coinciden').first()).toBeVisible();
+  await form.getByLabel('Confirmar contraseña', { exact: true }).fill('SyntheticE2E123');
+  // Mostrar / ocultar contraseña.
+  await form.getByRole('button', { name: 'Mostrar contraseña', exact: true }).click();
+  await expect(form.getByLabel('Contraseña', { exact: true })).toHaveAttribute('type', 'text');
+  await form.getByRole('button', { name: 'Ocultar contraseña', exact: true }).click();
+  await expect(form.getByLabel('Contraseña', { exact: true })).toHaveAttribute('type', 'password');
   await form.getByRole('button', { name: 'Crear usuario' }).click();
   await expect(page.getByText('Usuario creado', { exact: true })).toBeVisible();
   await page.reload();
@@ -493,11 +503,11 @@ test('password recovery screens: generic answer, invalid link and mismatched pas
   await expect(page.getByRole('button', { name: 'Actualizar contraseña' })).toBeDisabled();
 
   await page.goto('/reset-password?token=' + 'x'.repeat(43));
-  await page.getByLabel('Nueva contraseña').fill('ClaveNueva456');
-  await page.getByLabel('Confirmar contraseña').fill('ClaveDistinta789');
+  await page.getByLabel('Nueva contraseña', { exact: true }).fill('ClaveNueva456');
+  await page.getByLabel('Confirmar contraseña', { exact: true }).fill('ClaveDistinta789');
   await page.getByRole('button', { name: 'Actualizar contraseña' }).click();
-  await expect(page.getByText('Las contraseñas no coinciden.')).toBeVisible();
-  await page.getByLabel('Confirmar contraseña').fill('ClaveNueva456');
+  await expect(page.getByText('Las contraseñas no coinciden').first()).toBeVisible();
+  await page.getByLabel('Confirmar contraseña', { exact: true }).fill('ClaveNueva456');
   await page.getByRole('button', { name: 'Actualizar contraseña' }).click();
   await expect(page.getByText('El enlace de recuperación es inválido o ha expirado')).toBeVisible();
 });

@@ -5,6 +5,7 @@ import { AuthorizationError, ValidationError } from '../middlewares/errorHandler
 import { RoleModel } from '../models/Role.js';
 import { writeAudit } from '../services/auditService.js';
 import { withAdminGuard } from '../services/adminGuard.js';
+import { ensureBaseRoles } from '../services/roleTemplates.js';
 import {
   assertDelegable,
   ensureActiveCompany,
@@ -96,6 +97,27 @@ export const updateRole = async (req: AuthRequest, res: Response, next: NextFunc
       metadata: { fields: Object.keys(updates) },
     });
     res.json({ success: true, data: role, message: 'Rol actualizado' });
+  } catch (e) {
+    next(e);
+  }
+};
+
+/** Crea en la empresa los roles base que falten (Administrador de empresa, Vendedor, Encargado de inventario, Consulta). */
+export const createBaseRoles = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const actor = req.auth!;
+    if (actor.companyId && req.body.companyId && req.body.companyId !== actor.companyId)
+      throw new AuthorizationError('No tienes acceso a esta empresa');
+    const companyId = actor.companyId ?? req.body.companyId;
+    if (!companyId || !isValidObjectId(companyId)) throw new ValidationError('Selecciona la empresa');
+    if (!actor.companyId && !isPlatformAdmin(actor)) throw new AuthorizationError();
+    await ensureActiveCompany(companyId);
+    const result = await ensureBaseRoles(String(companyId), actor);
+    res.status(result.created.length ? 201 : 200).json({
+      success: true,
+      data: result,
+      message: result.created.length ? `Roles creados: ${result.created.join(', ')}` : 'La empresa ya tenía los roles base',
+    });
   } catch (e) {
     next(e);
   }
