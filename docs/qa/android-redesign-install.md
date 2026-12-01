@@ -15,6 +15,8 @@ Actualizado: 2026-12-01. Rama `feature/professional-ux-redesign`.
 | Firma | **Clave de depuración** (v2, `CN=Android Debug`): sirve para instalarla directamente; no es apta para Google Play |
 | Compilación | `npx tsx scripts/prepare-android-qa.ts --build --release` (el destino `production` es el predeterminado). Opcional: `JAFORA_ANDROID_ARCHS=arm64-v8a,x86_64` |
 
+**Verificación en teléfono físico (2026-12-01): PASS.** El propietario instaló este APK en su teléfono e inició sesión con su cuenta de la web. Lo informó el propietario; no se registraron capturas ni datos de la cuenta.
+
 ### Por qué fallaba el inicio de sesión («No hay conexión con JAFORA»)
 - Los APK `…-20261129-1736-release.apk` y anteriores del rediseño se compilaron para la **demo local**, con la API `http://127.0.0.1:4000/api/v1`.
 - En un teléfono, `127.0.0.1` es **el propio teléfono**, donde no hay ninguna API. La conexión se rechaza y la app muestra «No hay conexión».
