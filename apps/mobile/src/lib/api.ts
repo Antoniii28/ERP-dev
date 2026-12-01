@@ -4,6 +4,11 @@ export const API_URL =
   process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') ?? 'https://jafora-api.onrender.com/api/v1';
 
 const REQUEST_TIMEOUT_MS = 15000;
+// El plan gratuito de Render duerme la API tras ~15 min sin uso y tarda hasta ~1 min en despertar:
+// el inicio de sesión y la comprobación de salud esperan más antes de rendirse.
+const COLD_START_TIMEOUT_MS = 75000;
+/** Servidor al que apunta esta compilación (sin ruta): se muestra al fallar la conexión para diagnosticar. */
+export const API_HOST = API_URL.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
 
 export type MobileUser = {
   id: string;
@@ -94,17 +99,23 @@ const parse = async <T>(response: Response): Promise<ApiEnvelope<T>> => {
   return body;
 };
 
-const fetchWithTimeout = async (url: string, init: RequestInit = {}) => {
+const fetchWithTimeout = async (url: string, init: RequestInit = {}, timeoutMs = REQUEST_TIMEOUT_MS) => {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
-      throw new ApiError('La solicitud tardó demasiado. Intenta nuevamente.', 'timeout');
+      throw new ApiError(
+        timeoutMs > REQUEST_TIMEOUT_MS
+          ? 'JAFORA tardó demasiado en responder. Si el servidor estaba en reposo, intenta de nuevo en unos segundos.'
+          : 'La solicitud tardó demasiado. Intenta nuevamente.',
+        'timeout',
+      );
     }
-    throw new ApiError('No hay conexión con JAFORA. Revisa tu conexión a Internet.', 'offline');
+    // Error de red real (DNS, conexión rechazada, sin Internet): distinto de 401/403, que llegan como respuesta.
+    throw new ApiError(`No hay conexión con JAFORA (${API_HOST}). Revisa tu conexión a Internet.`, 'offline');
   } finally {
     clearTimeout(timeout);
   }
@@ -211,11 +222,15 @@ const authorizedRequest = async (path: string, init: RequestInit = {}, retry401 
 export const login = async (email: string, password: string) => {
   const epoch = ++sessionEpoch;
   refreshInFlight = null;
-  const response = await fetchWithTimeout(`${API_URL}/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-JAFORA-Client': 'mobile' },
-    body: JSON.stringify({ email, password }),
-  });
+  const response = await fetchWithTimeout(
+    `${API_URL}/auth/login`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-JAFORA-Client': 'mobile' },
+      body: JSON.stringify({ email, password }),
+    },
+    COLD_START_TIMEOUT_MS,
+  );
   assertEpoch(epoch);
   const envelope = await parse<SessionResponse>(response);
   await saveSession(envelope.data, epoch);
@@ -285,7 +300,7 @@ export const apiGet = async <T>(path: string): Promise<T> => {
 };
 
 export const getHealthStatus = async <T = unknown>() => {
-  const response = await fetchWithTimeout(`${API_URL}/health`);
+  const response = await fetchWithTimeout(`${API_URL}/health`, {}, COLD_START_TIMEOUT_MS);
   return (await parse<T>(response)).data;
 };
 

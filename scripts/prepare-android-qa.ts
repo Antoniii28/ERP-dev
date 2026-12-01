@@ -128,9 +128,20 @@ console.warn(
 // Release autónomo: el bundle JS queda embebido y la app no depende de Metro.
 // HTTP sin cifrar solo se permite hacia loopback (uso por USB con `adb reverse`), nunca hacia Internet.
 const release = process.argv.includes('--release');
-// Variante SOLO para el emulador de Android: 10.0.2.2 es el alias del PC y no existe fuera del emulador.
-const emulatorQa = process.env.JAFORA_ANDROID_TARGET === 'emulator';
-const apkLabel = emulatorQa ? 'emulator-qa' : 'release';
+// Destino de la compilación (JAFORA_ANDROID_TARGET):
+//  - production (por omisión): API pública por HTTPS; sin ninguna excepción de tráfico sin cifrar.
+//  - demo: demo local por USB (`adb reverse`) en 127.0.0.1. NO sirve en un teléfono sin el PC.
+//  - emulator: emulador de Android (10.0.2.2 es el alias del PC y no existe fuera del emulador).
+// Antes, cualquier release sin variable quedaba apuntando a 127.0.0.1 (demo): en un teléfono eso es el propio
+// teléfono y la app mostraba «No hay conexión con JAFORA».
+const buildTarget = process.env.JAFORA_ANDROID_TARGET ?? 'production';
+if (!['production', 'demo', 'emulator'].includes(buildTarget)) throw new Error('JAFORA_ANDROID_TARGET debe ser production, demo o emulator');
+const emulatorQa = buildTarget === 'emulator';
+const demoUsb = buildTarget === 'demo';
+const apkLabel = emulatorQa ? 'emulator-qa' : demoUsb ? 'demo-usb' : 'produccion';
+// La URL de producción vive en un solo lugar: el valor por omisión del cliente móvil.
+const productionApi = /\?\? '(https:\/\/[^']+)'/.exec(readFileSync(join(mobile, 'src/lib/api.ts'), 'utf8'))?.[1];
+if (!productionApi) throw new Error('No se encontró la URL de producción en apps/mobile/src/lib/api.ts');
 if (release) {
   // Expo Router no descubre rutas a través de la junction de src al empaquetar el release:
   // se reemplaza el enlace (rmdir elimina solo el enlace, nunca el origen) por una copia real.
@@ -145,9 +156,14 @@ if (release) {
   mkdirSync(resXml, { recursive: true });
   writeFileSync(
     join(resXml, 'jafora_network_security.xml'),
-    '<?xml version="1.0" encoding="utf-8"?>\n<network-security-config>\n  <base-config cleartextTrafficPermitted="false" />\n  <domain-config cleartextTrafficPermitted="true">\n    <domain includeSubdomains="false">127.0.0.1</domain>\n    <domain includeSubdomains="false">localhost</domain>\n' +
-      (emulatorQa ? '    <domain includeSubdomains="false">10.0.2.2</domain>\n' : '') +
-      '  </domain-config>\n</network-security-config>\n',
+    // Producción: todo el tráfico cifrado (HTTPS) con los certificados del sistema; sin excepciones.
+    '<?xml version="1.0" encoding="utf-8"?>\n<network-security-config>\n  <base-config cleartextTrafficPermitted="false" />\n' +
+      (demoUsb || emulatorQa
+        ? '  <domain-config cleartextTrafficPermitted="true">\n    <domain includeSubdomains="false">127.0.0.1</domain>\n    <domain includeSubdomains="false">localhost</domain>\n' +
+          (emulatorQa ? '    <domain includeSubdomains="false">10.0.2.2</domain>\n' : '') +
+          '  </domain-config>\n'
+        : '') +
+      '</network-security-config>\n',
   );
   const manifestFile = join(target, 'android/app/src/main/AndroidManifest.xml');
   const manifest = readFileSync(manifestFile, 'utf8');
@@ -156,8 +172,12 @@ if (release) {
       manifestFile,
       manifest.replace('<application ', '<application android:networkSecurityConfig="@xml/jafora_network_security" '),
     );
-  process.env.EXPO_PUBLIC_API_URL ??= 'http://127.0.0.1:4000/api/v1';
   if (emulatorQa) process.env.EXPO_PUBLIC_API_URL = 'http://10.0.2.2:4000/api/v1';
+  else if (demoUsb) process.env.EXPO_PUBLIC_API_URL ??= 'http://127.0.0.1:4000/api/v1';
+  else {
+    process.env.EXPO_PUBLIC_API_URL ??= productionApi;
+    if (!process.env.EXPO_PUBLIC_API_URL.startsWith('https://')) throw new Error('Un release de producción exige una API HTTPS');
+  }
   // El bundle embebido debe regenerarse siempre (Gradle no detecta cambios de variables ni de la copia de src).
   for (const stale of ['android/app/build/generated/assets/react/release/index.android.bundle', 'android/app/build/intermediates/assets/release/mergeReleaseAssets/index.android.bundle'])
     rmSync(join(target, stale), { force: true });
@@ -208,12 +228,22 @@ if (process.argv.includes('--build')) {
       if (!sources.length || foreign.length) throw new Error('Bundle con código de otro proyecto nativo: ' + foreign.slice(0, 3).join(', '));
       console.warn('Bundle verificado: ' + sources.length + ' módulos de la app desde native-' + hash);
     }
+    {
+      // La URL efectiva debe estar en el bundle embebido; en producción no puede quedar ninguna dirección local.
+      const bundle = readFileSync(join(target, 'android/app/build/generated/assets/react/release/index.android.bundle'));
+      if (!bundle.includes(Buffer.from(process.env.EXPO_PUBLIC_API_URL!))) throw new Error('El bundle no contiene la API esperada ' + process.env.EXPO_PUBLIC_API_URL);
+      // Se busca una API local (…/api/v1). Expo incluye «http://localhost:8081» como servidor de desarrollo
+      // por omisión (getDevServer); no es una API de JAFORA ni se usa en release.
+      if (!demoUsb && !emulatorQa && /http:\/\/(127\.0\.0\.1|localhost|10\.0\.2\.2)(:\d+)?\/api\/v1/.test(bundle.toString('latin1')))
+        throw new Error('El bundle de producción contiene una API local');
+      console.warn('API embebida verificada en el bundle: ' + process.env.EXPO_PUBLIC_API_URL);
+    }
     mkdirSync(dirname(destination), { recursive: true });
     if (existsSync(destination)) throw new Error('Ya existe ' + destination + '; no se sobrescribe.');
     cpSync(built, destination, { errorOnExist: true, force: false });
     const digest = createHash('sha256').update(readFileSync(destination)).digest('hex');
     writeFileSync(
-      join(root, '.qa-android/release', emulatorQa ? 'latest-emulator-qa.json' : 'latest.json'),
+      join(root, '.qa-android/release', emulatorQa ? 'latest-emulator-qa.json' : demoUsb ? 'latest-demo-usb.json' : 'latest-produccion.json'),
       JSON.stringify({ apk: destination, sha256: digest, architectures, apiUrl: process.env.EXPO_PUBLIC_API_URL, builtAt: new Date().toISOString() }, null, 2),
     );
     console.warn('APK release: ' + destination + ' sha256=' + digest);

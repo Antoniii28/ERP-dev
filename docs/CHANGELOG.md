@@ -2,6 +2,21 @@
 
 Rama de trabajo: `feature/professional-ux-redesign`. Fechas en hora de Ciudad de México.
 
+## 2026-12-01 — Android: conexión con la API de producción
+- **Causa del error «No hay conexión con JAFORA» en el teléfono:**
+  - Los APK de release del rediseño se compilaban siempre para la demo local, con `http://127.0.0.1:4000/api/v1`.
+  - En un teléfono esa dirección es el propio teléfono.
+- **`scripts/prepare-android-qa.ts`:**
+  - Nuevo destino `production`, el predeterminado: toma la API HTTPS del propio cliente móvil, que es la única fuente.
+  - En producción no hay excepciones de tráfico sin cifrar.
+  - Verifica que el bundle contenga la URL esperada y ninguna API local.
+  - La demo por USB y el emulador exigen elegirse explícitamente (`JAFORA_ANDROID_TARGET=demo` o `emulator`).
+- **Cliente móvil:**
+  - El inicio de sesión y la comprobación de salud esperan hasta 75 s, porque el servicio gratuito de Render tarda en despertar.
+  - El aviso «Conectando con el servidor…» aparece a los 5 s.
+  - El mensaje sin conexión indica el servidor; el de 401 es «Correo o contraseña incorrectos».
+- **Nuevo APK:** `JAFORA-ERP-v1.0.0-20261130-2246-produccion.apk` (`arm64-v8a` + `x86_64`).
+
 ## 2026-11-30 — Auditoría de zapatería: alta de usuarios y confirmación de contraseña
 - **Defecto corregido: no se podía crear un administrador de empresa.**
   - Causa: las empresas nacían sin roles y el único «Administrador» era el global de plataforma (`*`), que la API rechaza con razón para usuarios de empresa.

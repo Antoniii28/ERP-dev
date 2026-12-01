@@ -234,3 +234,25 @@ it('does not let a delayed logout clear a newer login', async () => {
   expect(await oldLogout).toEqual({ revoked: false });
   expect(credentials).toEqual({ access: 'account-b-access', refresh: 'account-b-refresh' });
 });
+
+describe('Native login: connection vs. authentication errors', () => {
+  it('without build variables the app targets the public HTTPS API (never a local address)', () => {
+    expect(client.API_URL).toBe('https://jafora-api.onrender.com/api/v1');
+    expect(client.API_HOST).toBe('jafora-api.onrender.com');
+  });
+  it('a network failure reports «no connection» naming the server it tried', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Network request failed'); }));
+    await expect(client.login('test@example.invalid', 'SyntheticPassword123')).rejects.toMatchObject({
+      code: 'offline',
+      message: 'No hay conexión con JAFORA (jafora-api.onrender.com). Revisa tu conexión a Internet.',
+    });
+  });
+  it('wrong credentials (401) report the API message, not a connection problem', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ success: false, data: null, message: 'Correo o contraseña incorrectos' }), { status: 401 })));
+    await expect(client.login('test@example.invalid', 'WrongPassword123')).rejects.toMatchObject({
+      code: 'unauthorized',
+      status: 401,
+      message: 'Correo o contraseña incorrectos',
+    });
+  });
+});

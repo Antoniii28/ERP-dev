@@ -78,6 +78,13 @@ const LoginScreen = ({ onLogin, initialMessage }: { onLogin: (u: MobileUser) => 
   const [show, setShow] = useState(false);
   const [message, setMessage] = useState(initialMessage);
   const [loading, setLoading] = useState(false);
+  // Si el ingreso tarda, el servidor gratuito puede estar despertando: se explica en vez de parecer colgado.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!loading) return setSlow(false);
+    const timer = setTimeout(() => setSlow(true), 5000);
+    return () => clearTimeout(timer);
+  }, [loading]);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const submit = async () => {
     const normalized = email.trim();
@@ -148,6 +155,7 @@ const LoginScreen = ({ onLogin, initialMessage }: { onLogin: (u: MobileUser) => 
           </View>
           <View style={{ height: 16 }} />
           {message ? <Notice tone="error" text={message} /> : null}
+          {slow ? <Notice tone="info" text="Conectando con el servidor de JAFORA… Si estaba en reposo puede tardar hasta un minuto." /> : null}
           <Button label={loading ? 'Ingresando…' : 'Ingresar a JAFORA'} onPress={() => void submit()} loading={loading} />
           <Text style={{ color: c.text3, fontSize: 12, textAlign: 'center', marginTop: 18 }}>¿Olvidaste tu contraseña? Recupérala desde JAFORA Web.</Text>
         </ScrollView>

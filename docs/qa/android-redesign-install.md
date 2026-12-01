@@ -1,19 +1,39 @@
 # Android — Instalación y conexión del APK (release autónomo)
 
-Actualizado: 2026-11-30. Rama `feature/professional-ux-redesign`.
+Actualizado: 2026-12-01. Rama `feature/professional-ux-redesign`.
 
-## APK vigente
+## APK vigente para teléfono (producción)
 | Dato | Valor |
 |---|---|
-| Archivo | `C:\ERP\.qa-android\release\JAFORA-ERP-v1.0.0-20261129-1736-release.apk` |
-| Tamaño | 30 315 336 bytes (28,9 MB) |
-| SHA-256 | `241620c37cc919cddf1264ed506489c64033d42794cc540dc18e7b42a4b5eb76` |
+| Archivo | `C:\ERP\.qa-android\release\JAFORA-ERP-v1.0.0-20261130-2246-produccion.apk` |
+| Tamaño | 53 225 676 bytes (50,8 MB) |
+| SHA-256 | `e74945449f3bd225b1d67ac0f956f49569078b3dbe0e8e1598668ee01eff9abc` |
 | Paquete / versión | `com.jafora.mobile` · 1.0.0 (versionCode 1) · minSdk 24 · targetSdk 36 |
-| Arquitectura | `arm64-v8a` (teléfonos actuales). No incluye `x86_64`, así que no se instala en el emulador x86 |
-| Tipo / firma | **Release** firmado con la **clave de depuración** (esquema v2, `CN=Android Debug`). Apto para demostración e instalación directa; **no** es una versión comercial ni apta para Google Play |
-| Bundle | JavaScript (Hermes) **embebido**, idéntico al generado: no depende de Metro. Origen verificado por sourcemap: código de este proyecto, incluida la gestión de fotos |
-| API embebida | `http://127.0.0.1:4000/api/v1` (loopback). HTTP sin cifrar solo hacia `127.0.0.1`/`localhost`; cualquier otro destino exige HTTPS |
-| Permisos | Internet, cámara (se pide solo al pulsar «Tomar foto»), almacenamiento con `maxSdkVersion=32` (Android 12 o anterior) y los de la plantilla Expo. Respecto al APK anterior solo se añadió **CAMERA** |
+| Arquitectura | `arm64-v8a` (teléfonos) y `x86_64` (emulador, sin traducción ARM) |
+| API embebida | **`https://jafora-api.onrender.com/api/v1`**, la misma que la web. Es la única del bundle: no hay direcciones locales |
+| Seguridad de red | `cleartextTrafficPermitted=false`, sin excepciones: solo HTTPS, con los certificados del sistema |
+| Firma | **Clave de depuración** (v2, `CN=Android Debug`): sirve para instalarla directamente; no es apta para Google Play |
+| Compilación | `npx tsx scripts/prepare-android-qa.ts --build --release` (el destino `production` es el predeterminado). Opcional: `JAFORA_ANDROID_ARCHS=arm64-v8a,x86_64` |
+
+### Por qué fallaba el inicio de sesión («No hay conexión con JAFORA»)
+- Los APK `…-20261129-1736-release.apk` y anteriores del rediseño se compilaron para la **demo local**, con la API `http://127.0.0.1:4000/api/v1`.
+- En un teléfono, `127.0.0.1` es **el propio teléfono**, donde no hay ninguna API. La conexión se rechaza y la app muestra «No hay conexión».
+- La causa estaba en el script: cualquier release sin variable quedaba apuntando a esa dirección local. Ahora el destino predeterminado es **producción**.
+- La demo local por USB pide `JAFORA_ANDROID_TARGET=demo` explícitamente, y el emulador `JAFORA_ANDROID_TARGET=emulator`.
+- **Mensajes de la app:**
+  - «No hay conexión con JAFORA (servidor)»: falla de red.
+  - «Correo o contraseña incorrectos»: 401.
+  - «JAFORA tardó demasiado…»: el servidor gratuito de Render está despertando. El inicio de sesión espera hasta 75 s y avisa a los 5 s.
+
+### Instalar en tu teléfono
+1. Copia el APK al teléfono por USB, correo o Drive, ábrelo y permite «Instalar apps desconocidas».
+2. **Si ya tienes JAFORA instalada:**
+   - Si viene de tus APK originales (otra firma), Android rechazará la actualización. Desinstala primero la app; solo se borra la sesión guardada en el teléfono.
+   - Si viene del APK `…-1736` (misma firma de depuración), se actualiza encima.
+3. Abre JAFORA e ingresa con tu cuenta de la web. La primera vez después de un rato sin uso puede tardar hasta un minuto mientras el servidor despierta.
+
+### APK de demostración (solo con el PC)
+`…-20261129-1736-release.apk` (SHA-256 `241620c3…eb76`) apunta a `127.0.0.1` y **solo funciona con la demo local por USB** (`adb reverse`). **No sirve para usar JAFORA real en el teléfono.**
 
 **APK que no debes instalar** (se conservan; no se sobrescribió ninguno):
 - `…-1312-release-INVALIDO-bundle-antiguo.apk`: la caché de Metro embebió JavaScript de otro proyecto nativo. Detalles en `LEEME-APK-INVALIDO.txt`.
