@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { useWorkspace } from '../../auth/WorkspaceContext';
 import { Icon } from '../ui/Icon';
+import { useToast } from '../ui';
 import { findItem, hasAccess, legacyRoutes, navigation } from './navigation';
 import { Sidebar } from './Sidebar';
 import { ScopeSelector } from './ScopeSelector';
@@ -26,7 +27,18 @@ const readCollapsed = () => {
 };
 
 const UserMenu = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, api } = useAuth();
+  const toast = useToast();
+  // Varias sesiones por cuenta: desde aquí se cierran las de otros navegadores o del teléfono.
+  const closeOthers = async () => {
+    setOpen(false);
+    try {
+      const r = await api<{ revoked: number }>('/auth/sessions/revoke-others', { method: 'POST' });
+      toast(r.revoked === 1 ? 'Se cerró 1 sesión en otro dispositivo.' : `Se cerraron ${r.revoked} sesiones en otros dispositivos.`);
+    } catch {
+      toast('No fue posible cerrar las otras sesiones.', 'error');
+    }
+  };
   const ws = useWorkspace();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -74,6 +86,9 @@ const UserMenu = () => {
                 <Icon name={r.icon} /> {r.label}
               </NavLink>
             ))}
+          <button className="menu__item" role="menuitem" onClick={() => void closeOthers()}>
+            <Icon name="shield" /> Cerrar sesión en otros dispositivos
+          </button>
           <button className="menu__item" role="menuitem" onClick={() => void logout()}>
             <Icon name="logout" /> Cerrar sesión
           </button>

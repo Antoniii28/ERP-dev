@@ -10,6 +10,8 @@ export interface TokenPayload {
   iat: number;
   jti: string;
   ver: number;
+  /** Sesión (dispositivo) a la que pertenece el token; los tokens anteriores al 01/12 no lo tienen. */
+  sid?: string;
   iss: string;
   aud: string;
 }
@@ -26,7 +28,7 @@ export const verifyPassword = (password: string, stored: string): boolean => {
   return timingSafeEqual(Buffer.from(hash, 'hex'), scryptSync(password, salt, 64));
 };
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-export const createToken = (sub: string, type: TokenType, version = 0): string => {
+export const createToken = (sub: string, type: TokenType, version = 0, sid?: string): string => {
   const ttl = type === 'access' ? 900 : 604800;
   const now = Math.floor(Date.now() / 1000);
   const header = encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
@@ -38,6 +40,7 @@ export const createToken = (sub: string, type: TokenType, version = 0): string =
       iat: now,
       jti: randomBytes(24).toString('base64url'),
       ver: version,
+      ...(sid ? { sid } : {}),
       iss: 'jafora-api',
       aud: 'jafora-clients',
     }),
@@ -80,6 +83,7 @@ export const verifyToken = (token: string, expectedType: TokenType): TokenPayloa
       p.jti.length < 20 ||
       !Number.isSafeInteger(p.ver) ||
       p.ver < 0 ||
+      (p.sid !== undefined && (typeof p.sid !== 'string' || !/^[a-f0-9]{24}$/.test(p.sid))) ||
       p.iss !== 'jafora-api' ||
       p.aud !== 'jafora-clients'
     )

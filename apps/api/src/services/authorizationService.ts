@@ -7,7 +7,7 @@ import {
 import { CompanyModel } from '../models/Company.js';
 import { RoleModel } from '../models/Role.js';
 
-export type Actor = { userId: string; permissions: string[]; companyId?: string };
+export type Actor = { userId: string; permissions: string[]; companyId?: string; sessionId?: string };
 export type ActiveRole = {
   name?: string;
   permissions: string[];

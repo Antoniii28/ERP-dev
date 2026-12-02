@@ -2,6 +2,21 @@
 
 Rama de trabajo: `feature/professional-ux-redesign`. Fechas en hora de Ciudad de México.
 
+## 2026-12-02 — Sesiones simultáneas y demostración
+- **Varias sesiones por cuenta.** Colección `sessions` con una sesión por dispositivo o navegador; el identificador (`sid`) va dentro de los tokens.
+  - **Refresh token:** se guarda como hash, se **rota** en cada renovación y se valida en su propia sesión.
+  - **Reutilización:** si se usa un refresh token ya rotado, se revoca esa sesión. Excepción: una carrera entre pestañas en los 30 s siguientes a la rotación, que no revoca.
+  - **Cierre de sesión:** solo cierra el dispositivo actual.
+  - **Endpoints nuevos:**
+    - `GET /auth/sessions`;
+    - `DELETE /auth/sessions/:id`;
+    - `POST /auth/sessions/revoke-others`;
+    - `POST /users/:id/sessions/revoke` (administración).
+  - **Cierre de todas las sesiones:** al cambiar la contraseña (también por recuperación), desactivar la cuenta, cambiar sus roles o asignarle empresa.
+  - **Migración:** los refresh tokens anteriores se migran una sola vez, así que nadie pierde la sesión al desplegar.
+  - **Interfaz web:** «Cerrar sesión en otros dispositivos» en el menú de la cuenta y «Cerrar todas sus sesiones» en el panel del usuario.
+- **Demo:** contraseñas y claves de sesión estables por base, guardadas solo en `.qa-android/demo/data/` (fuera de Git). Guía en `docs/GUIA_DEMO_JAFORA.md`.
+
 ## 2026-12-01 — Cierre: eliminación segura de usuarios, sucursales y empresas; paginación Android
 - **Usuarios:** eliminación definitiva con el permiso sensible `users.delete`.
   - Solo procede para cuentas **sin actividad registrada** a su nombre: ventas, compras, órdenes, movimientos, transferencias, seguimientos ni fotos.

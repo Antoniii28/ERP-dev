@@ -7,6 +7,7 @@ import {
   updateUser,
   userLookups,
   assignUserCompany,
+  revokeUserSessions,
 } from '../controllers/userController.js';
 import { authenticate, requirePermission, requireAnyPermission } from '../middlewares/auth.js';
 import * as lifecycle from '../controllers/userLifecycleController.js';
@@ -72,3 +73,4 @@ usersRouter.patch(
 // Eliminación segura (permiso sensible users.delete): solo cuentas sin actividad registrada; si no, desactivar.
 usersRouter.get('/:id/usage', authenticate, requirePermission('users.read'), lifecycle.usage);
 usersRouter.delete('/:id', authenticate, requirePermission('users.delete'), lifecycle.remove);
+usersRouter.post('/:id/sessions/revoke', authenticate, requirePermission('users.update'), revokeUserSessions);

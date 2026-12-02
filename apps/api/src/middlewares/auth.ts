@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AuthorizationError, AuthenticationError, ValidationError } from './errorHandler.js';
+import { SessionModel } from '../models/Session.js';
 import { UserModel } from '../models/User.js';
 import { verifyToken } from '../utils/security.js';
 import {
@@ -31,6 +32,9 @@ export const authenticate = async (
       .lean();
     if (!user || !user.isActive || payload.ver !== (user.sessionVersion ?? 0))
       throw new AuthenticationError();
+    // Sesión del dispositivo: si se cerró o revocó, su token de acceso deja de valer de inmediato.
+    if (payload.sid && !(await SessionModel.exists({ _id: payload.sid, userId: payload.sub, revokedAt: null })))
+      throw new AuthenticationError('Sesión cerrada');
     const companyId = user.companyId ? String(user.companyId) : undefined;
     await ensureActiveCompany(companyId, true);
     const roles = effectiveRoles(user.roleIds as unknown as ActiveRole[], companyId);
@@ -38,6 +42,7 @@ export const authenticate = async (
       userId: payload.sub,
       permissions: [...new Set(roles.flatMap((role) => role.permissions))],
       companyId,
+      ...(payload.sid ? { sessionId: payload.sid } : {}),
     };
     if (!companyId && !isPlatformAdmin(req.auth))
       throw new AuthorizationError('La cuenta necesita una empresa asignada');

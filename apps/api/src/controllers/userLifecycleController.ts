@@ -14,6 +14,7 @@ import { PurchaseOrderModel } from '../models/PurchaseOrder.js';
 import { RoleModel } from '../models/Role.js';
 import { SaleModel } from '../models/Sale.js';
 import { StockTransferModel } from '../models/StockTransfer.js';
+import { SessionModel } from '../models/Session.js';
 import { UserModel } from '../models/User.js';
 import { AdminGuardError, withAdminGuard } from '../services/adminGuard.js';
 import { writeAudit } from '../services/auditService.js';
@@ -75,6 +76,7 @@ export const remove = wrap(async (req, res) => {
     if (!use.eliminable)
       throw new AppError(`No se puede eliminar: tiene ${use.motivos.join(', ')} registradas a su nombre. Desactívalo para conservar el historial.`, 409);
     await UserModel.deleteOne({ _id: target._id }, { session });
+    await SessionModel.deleteMany({ userId: target._id }, { session });
     await writeAudit({ actorId: actor.userId, companyId: snapshot.companyId, action: 'user.delete', entityType: 'User', entityId: target._id, metadata: { username: snapshot.username, email: snapshot.email } }, session);
   };
   if (snapshot.companyId) {

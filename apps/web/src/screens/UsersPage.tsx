@@ -346,6 +346,28 @@ const UserForm = ({ target, lookups, onLookupsChanged, onClose, onSaved }: { tar
           </button>
         </div>
       </form>
+      {target && target._id !== user?.id && ws.can('users.update') && (
+        <section className="stack" aria-label="Sesiones del usuario">
+          <h3>Sesiones</h3>
+          <p className="muted small">Puede tener la sesión abierta en varios dispositivos (web y teléfono). Ciérralas todas si perdió un dispositivo o compartió su contraseña.</p>
+          <div>
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={async () => {
+                try {
+                  await api('/users/' + target._id + '/sessions/revoke', { method: 'POST' });
+                  await onSaved('Se cerraron todas las sesiones de ' + target.username + '.');
+                } catch (e) {
+                  setError(errorText(e, 'No fue posible cerrar sus sesiones.'));
+                }
+              }}
+            >
+              <Icon name="logout" /> Cerrar todas sus sesiones
+            </button>
+          </div>
+        </section>
+      )}
       {target && target._id !== user?.id && (
         <RecordLifecycle
           base={`/users/${target._id}`}

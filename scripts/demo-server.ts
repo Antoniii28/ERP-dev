@@ -45,8 +45,15 @@ const webUrl = 'http://' + host + ':' + webPort,
   apiUrl = 'http://' + host + ':' + apiPort + '/api/v1';
 process.env.NODE_ENV = 'test';
 process.env.PORT = String(apiPort);
-process.env.JWT_SECRET = randomBytes(48).toString('base64url');
-process.env.JWT_REFRESH_SECRET = randomBytes(48).toString('base64url');
+// Claves de sesión estables por base de demo (fuera de git): las sesiones sobreviven a reinicios de la demo.
+mkdirSync(dataDir, { recursive: true });
+const jwtFile = resolve(dataDir, 'jwt.json');
+const jwt = existsSync(jwtFile)
+  ? (JSON.parse(readFileSync(jwtFile, 'utf8')) as { access: string; refresh: string })
+  : { access: randomBytes(48).toString('base64url'), refresh: randomBytes(48).toString('base64url') };
+writeFileSync(jwtFile, JSON.stringify(jwt));
+process.env.JWT_SECRET = jwt.access;
+process.env.JWT_REFRESH_SECRET = jwt.refresh;
 process.env.CORS_ORIGINS = webUrl;
 process.env.WEB_URL = webUrl;
 process.env.VITE_API_URL = apiUrl;
@@ -68,15 +75,34 @@ await mongoose.connect(process.env.MONGODB_URI);
 await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));
 
 const COMPANY = 'Zapatería Paso Bonito · DEMO';
-const accounts = [
+const accountBase = [
   { email: 'admin.demo@jafora.invalid', username: 'admin_demo', role: 'Administrador', roleName: 'Administrador de zapatería DEMO', first: 'Administración' },
   { email: 'vendedor.demo@jafora.invalid', username: 'vendedor_demo', role: 'Vendedor', roleName: 'Vendedor DEMO', first: 'Ventas' },
   { email: 'inventario.demo@jafora.invalid', username: 'inventario_demo', role: 'Encargado de inventario', roleName: 'Encargado de inventario DEMO', first: 'Inventario' },
   { email: 'consulta.demo@jafora.invalid', username: 'consulta_demo', role: 'Consulta', roleName: 'Consulta DEMO', first: 'Consulta' },
-].map((a) => ({ ...a, password: 'Demo' + a.role[0] + '-' + randomBytes(9).toString('base64url') }));
+];
+// Contraseñas temporales ESTABLES para presentar la demo: se generan una vez por base y se guardan solo en
+// .qa-android/demo/data/credenciales-demo.json (excluido de git). Nunca en código, commits ni bitácora.
+const credFile = resolve(dataDir, 'credenciales-demo.json');
+const savedPasswords = existsSync(credFile) ? (JSON.parse(readFileSync(credFile, 'utf8')) as { cuentas: Array<{ correo: string; contrasena: string }> }).cuentas : [];
+const accounts = accountBase.map((a) => ({
+  ...a,
+  password: savedPasswords.find((x) => x.correo === a.email)?.contrasena ?? 'Demo' + a.role[0] + '-' + randomBytes(9).toString('base64url'),
+}));
+writeFileSync(
+  credFile,
+  JSON.stringify(
+    {
+      aviso: 'Cuentas FICTICIAS de la demo local de JAFORA. Solo funcionan en esta demo (127.0.0.1). No compartir fuera del equipo ni versionar.',
+      cuentas: accounts.map((a) => ({ rol: a.role, usuario: a.username, correo: a.email, contrasena: a.password })),
+    },
+    null,
+    2,
+  ),
+);
 const adminPermissions = [
-  'users.read', 'users.create', 'users.update', 'roles.read', 'roles.create', 'roles.update',
-  'companies.read', 'companies.update', 'branches.read', 'branches.create', 'branches.update',
+  'users.read', 'users.create', 'users.update', 'users.delete', 'roles.read', 'roles.create', 'roles.update',
+  'companies.read', 'companies.update', 'branches.read', 'branches.create', 'branches.update', 'branches.delete',
   'customers.read', 'customers.create', 'customers.update', 'customers.delete', 'suppliers.read', 'suppliers.create', 'suppliers.update', 'suppliers.delete',
   'products.read', 'products.create', 'products.update', 'products.delete', 'inventory.read', 'inventory.update', 'inventory.transfer',
   'sales.read', 'sales.create', 'sales.cancel', 'sales.return', 'purchases.read', 'purchases.create', 'purchases.receive', 'purchases.cancel',

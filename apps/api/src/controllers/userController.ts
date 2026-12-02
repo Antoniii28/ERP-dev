@@ -8,6 +8,7 @@ import { CompanyModel } from '../models/Company.js';
 import { hashPassword } from '../utils/security.js';
 import { writeAudit } from '../services/auditService.js';
 import { AdminGuardError, withAdminGuard } from '../services/adminGuard.js';
+import { revokeAllSessions } from '../services/authService.js';
 import {
   assertDelegable,
   ensureActiveCompany,
@@ -183,6 +184,8 @@ export const updateUser = async (req: AuthRequest, res: Response, next: NextFunc
       entityId: target._id,
       metadata: { fields: Object.keys(updates) },
     });
+    // Contraseña, desactivación o roles: además del cambio de versión, se cierran sus sesiones abiertas.
+    if (invalidate) await revokeAllSessions(target._id);
     res.json({ success: true, data: user, message: 'Usuario actualizado' });
   } catch (e) {
     next(e);
@@ -217,7 +220,26 @@ export const assignUserCompany = async (req: AuthRequest, res: Response, next: N
       entityType: 'User',
       entityId: user._id,
     });
+    await revokeAllSessions(user._id);
     res.json({ success: true, data: user, message: 'Empresa asignada y sesiones revocadas' });
+  } catch (e) {
+    next(e);
+  }
+};
+
+/** Cierra todas las sesiones de un usuario (p. ej. teléfono extraviado). Mismas reglas de alcance y delegación. */
+export const revokeUserSessions = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const actor = req.auth!;
+    if (!isValidObjectId(req.params.id)) throw new ValidationError('Usuario no válido');
+    const target = await UserModel.findOne({ _id: req.params.id, ...(actor.companyId ? { companyId: actor.companyId } : {}) }).lean();
+    if (!target || (!target.companyId && !isPlatformAdmin(actor))) throw new ValidationError('El usuario no existe');
+    const roles = await RoleModel.find({ _id: { $in: target.roleIds } }).lean();
+    assertDelegable(actor, roles.flatMap((role) => role.permissions));
+    await UserModel.updateOne({ _id: target._id }, { $inc: { sessionVersion: 1 }, $unset: { refreshTokenHash: 1 } });
+    await revokeAllSessions(target._id);
+    await writeAudit({ actorId: actor.userId, companyId: target.companyId ? String(target.companyId) : null, action: 'user.sessions.revoke', entityType: 'User', entityId: target._id });
+    res.json({ success: true, data: null, message: 'Se cerraron todas las sesiones del usuario' });
   } catch (e) {
     next(e);
   }

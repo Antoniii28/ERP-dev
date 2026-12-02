@@ -92,4 +92,8 @@ authRouter.post(
   controller.resetPassword,
 );
 authRouter.post('/logout', authenticate, controller.logout);
+// Sesiones simultáneas: listar las propias y cerrar una o todas las demás.
+authRouter.get('/sessions', authenticate, controller.sessions);
+authRouter.delete('/sessions/:id', authenticate, controller.revokeSession);
+authRouter.post('/sessions/revoke-others', authenticate, controller.revokeOtherSessions);
 authRouter.get('/me', authenticate, controller.me);
