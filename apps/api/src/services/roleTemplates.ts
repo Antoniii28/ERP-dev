@@ -17,10 +17,10 @@ export const COMPANY_PERMISSIONS = [
   'crm.read', 'crm.create', 'crm.update',
   'finance.read', 'finance.create',
   'reports.read',
-  'users.read', 'users.create', 'users.update',
+  'users.read', 'users.create', 'users.update', 'users.delete',
   'roles.read', 'roles.create', 'roles.update',
   'companies.read', 'companies.update',
-  'branches.read', 'branches.create', 'branches.update',
+  'branches.read', 'branches.create', 'branches.update', 'branches.delete',
 ] as const;
 
 export const COMPANY_ROLE_TEMPLATES: Array<{ name: string; description: string; permissions: readonly string[] }> = [

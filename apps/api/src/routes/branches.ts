@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 
 import { createBranch, listBranches, updateBranch } from '../controllers/branchController.js';
+import { deleteBranch, getBranchUsage } from '../controllers/orgLifecycleController.js';
 import { authenticate, requirePermission } from '../middlewares/auth.js';
 import { ValidationError } from '../middlewares/errorHandler.js';
 
@@ -26,3 +27,6 @@ const updateSchema = schema.partial().extend({ isActive: z.boolean().optional() 
 branchesRouter.get('/', authenticate, requirePermission('branches.read'), listBranches);
 branchesRouter.post('/', authenticate, requirePermission('branches.create'), validate(schema), createBranch);
 branchesRouter.patch('/:id', authenticate, requirePermission('branches.update'), validate(updateSchema), updateBranch);
+// Eliminación segura: solo sucursales sin documentos, movimientos ni existencias; si no, desactivar.
+branchesRouter.get('/:id/usage', authenticate, requirePermission('branches.read'), getBranchUsage);
+branchesRouter.delete('/:id', authenticate, requirePermission('branches.delete'), deleteBranch);

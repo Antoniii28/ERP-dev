@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 
 import { createCompany, listCompanies, updateCompany } from '../controllers/companyController.js';
+import { deleteCompany, getCompanyUsage } from '../controllers/orgLifecycleController.js';
 import { authenticate, requirePermission } from '../middlewares/auth.js';
 import { ValidationError } from '../middlewares/errorHandler.js';
 
@@ -28,3 +29,6 @@ const updateSchema = schema.partial().extend({ isActive: z.boolean().optional() 
 companiesRouter.get('/', authenticate, requirePermission('companies.read'), listCompanies);
 companiesRouter.post('/', authenticate, requirePermission('companies.create'), validate(schema), createCompany);
 companiesRouter.patch('/:id', authenticate, requirePermission('companies.update'), validate(updateSchema), updateCompany);
+// Eliminación segura (solo plataforma): únicamente empresas vacías; si no, desactivar.
+companiesRouter.get('/:id/usage', authenticate, requirePermission('companies.create'), getCompanyUsage);
+companiesRouter.delete('/:id', authenticate, requirePermission('companies.create'), deleteCompany);

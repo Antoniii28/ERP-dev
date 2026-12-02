@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { useAuth } from '../auth/AuthContext';
 import { useWorkspace } from '../auth/WorkspaceContext';
 import { Alert, Badge, Drawer, Empty, Icon, PageHead, errorText, useToast } from '../components/ui';
+import { RecordLifecycle } from '../components/RecordLifecycle';
 
 type Company = {
   _id: string;
@@ -209,6 +210,7 @@ export const OrganizationsPage = () => {
 };
 
 const CompanyDrawer = ({ company, onClose, onSaved }: { company: Company | null; onClose: () => void; onSaved: (m: string) => Promise<void> }) => {
+  const ws = useWorkspace();
   const { api } = useAuth();
   const [form, setForm] = useState<CompanyForm>({
     name: company?.name ?? '',
@@ -292,11 +294,24 @@ const CompanyDrawer = ({ company, onClose, onSaved }: { company: Company | null;
           </button>
         </div>
       </form>
+      {company && (
+        <RecordLifecycle
+          base={`/companies/${company._id}`}
+          noun="empresa"
+          record={company}
+          canArchive={false}
+          canDelete={ws.can('companies.create')}
+          onDone={onSaved}
+          hint="Para dejar de usarla, desmarca «Empresa activa» y guarda. Solo se puede eliminar una empresa vacía: sin usuarios, sucursales, catálogo, contactos ni documentos."
+          blockedAdvice="Desactívala para conservar su información; puedes reactivarla cuando quieras."
+        />
+      )}
     </Drawer>
   );
 };
 
 const BranchDrawer = ({ branch, companies, onClose, onSaved }: { branch: Branch | null; companies: Company[]; onClose: () => void; onSaved: (m: string) => Promise<void> }) => {
+  const ws = useWorkspace();
   const { api, user } = useAuth();
   const [form, setForm] = useState<BranchForm>({
     companyId: branch ? companyOf(branch) : (companies[0]?._id ?? user?.companyId ?? ''),
@@ -374,6 +389,18 @@ const BranchDrawer = ({ branch, companies, onClose, onSaved }: { branch: Branch 
           </button>
         </div>
       </form>
+      {branch && (
+        <RecordLifecycle
+          base={`/branches/${branch._id}`}
+          noun="sucursal"
+          record={branch}
+          canArchive={false}
+          canDelete={ws.can('branches.delete')}
+          onDone={onSaved}
+          hint="Para dejar de usarla, desmarca «Sucursal activa» y guarda. Solo se puede eliminar una sucursal sin ventas, compras, movimientos, finanzas ni existencias."
+          blockedAdvice="Desactívala para conservar su historial; puedes reactivarla cuando quieras."
+        />
+      )}
     </Drawer>
   );
 };

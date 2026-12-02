@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { apiGet, apiPost, operationKey } from '../lib/api';
+import { apiGetAll, apiPost, operationKey } from '../lib/api';
 import { Badge, Button, Chip, Empty, H1, ListRow, Loading, Muted, Notice, Search, Sheet, c, folio, money, pairs } from '../ui/kit';
 import { Photo } from '../ui/photos';
 import { useWorkspace } from '../ui/workspace';
@@ -31,7 +31,7 @@ export const SellScreen = () => {
     setLoading(true);
     setError('');
     try {
-      const data = await apiGet<{ items: StockItem[] }>('/stock/balances?' + new URLSearchParams({ companyId: ws.companyId, branchId: ws.branchId, q, page: '1', limit: '100' }).toString());
+      const data = await apiGetAll<StockItem>('/stock/balances', { companyId: ws.companyId, branchId: ws.branchId, q });
       setItems(data.items.filter((i) => i.isActive));
     } catch (e) {
       setError(ws.reportError(e));

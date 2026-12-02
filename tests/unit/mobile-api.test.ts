@@ -256,3 +256,29 @@ describe('Native login: connection vs. authentication errors', () => {
     });
   });
 });
+
+describe('Native pagination (Vender y Calzado)', () => {
+  it('loads every page beyond 100 variants without duplicates or omissions', async () => {
+    const all = Array.from({ length: 250 }, (_, i) => ({ sku: 'SKU-' + i, quantity: i % 5 }));
+    const pages: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const u = new URL(url);
+      pages.push(u.searchParams.get('page')!);
+      expect(u.searchParams.get('limit')).toBe('100');
+      expect(u.searchParams.get('branchId')).toBe('b1');
+      const page = Number(u.searchParams.get('page'));
+      return reply(200, { items: all.slice((page - 1) * 100, page * 100), total: all.length, page, limit: 100 });
+    }));
+    const result = await client.apiGetAll<{ sku: string; quantity: number }>('/stock/balances', { companyId: 'c1', branchId: 'b1', q: '' });
+    expect(pages).toEqual(['1', '2', '3']);
+    expect(result.items).toHaveLength(250);
+    expect(new Set(result.items.map((i) => i.sku)).size).toBe(250);
+    expect(result.items.reduce((s, i) => s + i.quantity, 0)).toBe(all.reduce((s, i) => s + i.quantity, 0));
+  });
+  it('a single short page makes one request', async () => {
+    const fetcher = vi.fn(async () => reply(200, { items: [{ sku: 'A' }], total: 1 }));
+    vi.stubGlobal('fetch', fetcher);
+    expect((await client.apiGetAll('/catalog/models', { companyId: 'c1' })).items).toHaveLength(1);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});

@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useWorkspace } from '../auth/WorkspaceContext';
 import { Alert, Badge, Dialog, Drawer, Empty, Icon, PageHead, SearchInput, SkeletonRows, errorText, useToast } from '../components/ui';
 import { PasswordFields, passwordConfirmError } from '../components/PasswordFields';
+import { RecordLifecycle } from '../components/RecordLifecycle';
 
 type Role = { _id: string; name: string; companyId?: string | null };
 type User = {
@@ -345,6 +346,18 @@ const UserForm = ({ target, lookups, onLookupsChanged, onClose, onSaved }: { tar
           </button>
         </div>
       </form>
+      {target && target._id !== user?.id && (
+        <RecordLifecycle
+          base={`/users/${target._id}`}
+          noun="usuario"
+          record={{ name: target.username, isActive: target.isActive }}
+          canArchive={false}
+          canDelete={ws.can('users.delete')}
+          onDone={onSaved}
+          hint="Para quitarle el acceso usa «Desactivar» en la lista: conserva su historial. Solo se puede eliminar una cuenta sin ventas, compras, movimientos ni fotografías registradas a su nombre, y nunca al último administrador."
+          blockedAdvice="Desactívalo para quitarle el acceso y conservar quién hizo cada operación."
+        />
+      )}
     </Drawer>
   );
 };

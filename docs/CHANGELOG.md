@@ -2,6 +2,19 @@
 
 Rama de trabajo: `feature/professional-ux-redesign`. Fechas en hora de Ciudad de México.
 
+## 2026-12-01 — Cierre: eliminación segura de usuarios, sucursales y empresas; paginación Android
+- **Usuarios:** eliminación definitiva con el permiso sensible `users.delete`.
+  - Solo procede para cuentas **sin actividad registrada** a su nombre: ventas, compras, órdenes, movimientos, transferencias, seguimientos ni fotos.
+  - Nunca la propia cuenta, el último administrador de la empresa ni el último de plataforma.
+  - Con actividad responde 409 y recomienda desactivar.
+  - La bitácora se conserva; se registra `user.delete` con usuario y correo.
+- **Sucursales** (`branches.delete`) **y empresas** (solo plataforma): eliminación solo si no tienen nada relacionado.
+  - Si tienen información, responde 409 y recomienda desactivar. **Sin cascada.**
+  - Al eliminar una empresa vacía se borran también sus roles, que son configuración sin historial.
+- **Interfaz:** «Mantenimiento del registro», con explicación del bloqueo, en los paneles de usuario, empresa y sucursal.
+- **Roles base:** «Administrador de empresa» incluye `users.delete` y `branches.delete` en empresas nuevas.
+- **Android:** Vender y Calzado cargan **todas** las páginas de existencias y modelos (antes solo 100).
+
 ## 2026-12-01 — Android: conexión con la API de producción
 - **Causa del error «No hay conexión con JAFORA» en el teléfono:**
   - Los APK de release del rediseño se compilaban siempre para la demo local, con `http://127.0.0.1:4000/api/v1`.

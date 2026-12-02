@@ -75,6 +75,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { id: 'users.read', label: 'Consultar usuarios' },
       { id: 'users.create', label: 'Crear usuarios', sensitive: true },
       { id: 'users.update', label: 'Editar, activar y desactivar usuarios', sensitive: true },
+      { id: 'users.delete', label: 'Eliminar usuarios sin actividad', hint: 'Solo cuentas sin ventas, compras ni movimientos; si no, se desactivan', sensitive: true },
       { id: 'roles.read', label: 'Consultar roles' },
       { id: 'roles.create', label: 'Crear roles', sensitive: true },
       { id: 'roles.update', label: 'Editar roles y permisos', sensitive: true },
@@ -83,6 +84,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { id: 'branches.read', label: 'Consultar sucursales' },
       { id: 'branches.create', label: 'Crear sucursales', sensitive: true },
       { id: 'branches.update', label: 'Editar sucursales', sensitive: true },
+      { id: 'branches.delete', label: 'Eliminar sucursales sin historial', hint: 'Solo sin ventas, compras, movimientos ni existencias; si no, se desactivan', sensitive: true },
     ],
   },
 ];

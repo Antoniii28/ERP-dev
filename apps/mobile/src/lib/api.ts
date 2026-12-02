@@ -361,3 +361,20 @@ export const apiSend = async <T>(
 /** Las fotografías llegan como rutas firmadas relativas a la API; se convierten en URL absolutas. */
 export const mediaUrl = (path?: string | null) =>
   !path ? null : path.startsWith('/api/') ? API_URL.replace(/\/api\/v1\/?$/, '') + path : path;
+
+/**
+ * Recorre todas las páginas de un listado paginado de la API ({ items, total }; máximo 100 por página).
+ * Antes Vender y Calzado pedían solo la primera página: con más de 100 variantes faltaban modelos y tallas.
+ * El tope de páginas evita bucles si la API cambiara su contrato (30 × 100 = 3000 registros).
+ */
+export const apiGetAll = async <T>(path: string, params: Record<string, string>, maxPages = 30) => {
+  const items: T[] = [];
+  let total = 0;
+  for (let page = 1; page <= maxPages; page++) {
+    const data = await apiGet<{ items: T[]; total: number }>(path + '?' + new URLSearchParams({ ...params, page: String(page), limit: '100' }).toString());
+    items.push(...data.items);
+    total = data.total;
+    if (items.length >= total || !data.items.length) break;
+  }
+  return { items, total };
+};

@@ -5,6 +5,8 @@ import { Alert, Dialog } from './ui';
 import { Icon } from './ui/Icon';
 
 type Usage = { eliminable: boolean; motivos: string[] };
+/** «a», «a y b», «a, b y c». */
+const listText = (xs: string[]) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1]);
 
 /**
  * Archivar / reactivar y eliminación definitiva segura de un registro (clientes y proveedores).
@@ -17,7 +19,13 @@ export const RecordLifecycle = ({
   canArchive,
   canDelete,
   onDone,
+  hint,
+  blockedAdvice,
 }: {
+  /** Texto bajo el título (por omisión, el de archivar). */
+  hint?: string;
+  /** Recomendación cuando la eliminación está bloqueada (por omisión, archivar). */
+  blockedAdvice?: string;
   /** Ruta de la API del registro, p. ej. `/customers/<id>`. */
   base: string;
   /** «cliente», «proveedor». */
@@ -77,9 +85,10 @@ export const RecordLifecycle = ({
     <section className="stack" aria-label={'Mantenimiento del ' + noun}>
       <h3>Mantenimiento del registro</h3>
       <p className="muted small">
-        {record.isActive
+        {hint ??
+          (record.isActive
           ? `Archivar oculta al ${noun} de las listas activas y de las operaciones nuevas, sin borrar su historial.`
-          : `Este ${noun} está archivado. Reactívalo para volver a usarlo en operaciones nuevas.`}
+          : `Este ${noun} está archivado. Reactívalo para volver a usarlo en operaciones nuevas.`)}
       </p>
       {error && !usage && <Alert tone="error">{error}</Alert>}
       <div className="btn-group">
@@ -105,9 +114,9 @@ export const RecordLifecycle = ({
               ) : (
                 <>
                   <p>
-                    Tiene historial que debe conservarse: <strong>{usage.motivos.join(' y ')}</strong>.
+                    Tiene historial que debe conservarse: <strong>{listText(usage.motivos)}</strong>.
                   </p>
-                  <p className="muted">Archívalo para ocultarlo; sus documentos y reportes no cambian y puedes reactivarlo cuando quieras.</p>
+                  <p className="muted">{blockedAdvice ?? 'Archívalo para ocultarlo; sus documentos y reportes no cambian y puedes reactivarlo cuando quieras.'}</p>
                 </>
               )}
               {error && <Alert tone="error">{error}</Alert>}

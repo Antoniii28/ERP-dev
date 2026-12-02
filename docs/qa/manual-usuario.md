@@ -75,6 +75,14 @@ Abre el cliente o proveedor (**Clientes** o **Proveedores** → **Editar**). Aba
 4. Escribe la contraseña dos veces (**Contraseña** y **Confirmar contraseña**, mínimo 8 caracteres). El ojo la muestra u oculta. Si no coinciden, aparece «Las contraseñas no coinciden» y no se guarda.
 5. Marca al menos un rol. Un **Administrador de empresa** administra solo su empresa: no es administrador de plataforma.
 
+## Eliminar usuarios, sucursales o empresas
+- En el panel de edición, **Mantenimiento del registro → Eliminar definitivamente**.
+- Solo se permite si no hay historial:
+  - **Usuario:** sin ventas, compras, movimientos ni fotos a su nombre.
+  - **Sucursal:** sin documentos, movimientos, finanzas ni existencias.
+  - **Empresa:** vacía.
+- Si no se puede, JAFORA explica por qué. Usa **Desactivar** (usuarios) o desmarca **activa** (empresa o sucursal), y la información se conserva.
+
 ## Usuarios y roles: protección de la administración
 JAFORA impide quedarse sin nadie que administre la empresa:
 - No se puede desactivar al último administrador ni cambiarle el rol, ni desactivar o recortar el rol que administra, si con eso nadie quedaría con permisos para editar usuarios y roles.

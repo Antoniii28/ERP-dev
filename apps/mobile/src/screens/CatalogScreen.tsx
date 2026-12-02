@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, ScrollView, Text, View } from 'react-native';
-import { apiGet } from '../lib/api';
+import { apiGet, apiGetAll } from '../lib/api';
 import { Badge, Button, Chip, Empty, H1, ListRow, Loading, Muted, Notice, Search, Sheet, c, money, pairs } from '../ui/kit';
 import { Photo, PhotoManager, type ProductPhoto } from '../ui/photos';
 import { useWorkspace } from '../ui/workspace';
@@ -78,11 +78,11 @@ export const CatalogScreen = () => {
     setError('');
     try {
       if (byCatalog) {
-        const data = await apiGet<{ items: Model[] }>('/catalog/models?' + new URLSearchParams({ companyId: ws.companyId, q, limit: '100' }).toString());
+        const data = await apiGetAll<Model>('/catalog/models', { companyId: ws.companyId, q });
         setModels(data.items);
       }
       if (ws.branchId && ws.canAny(['inventory.read', 'sales.create'])) {
-        const data = await apiGet<{ items: StockItem[] }>('/stock/balances?' + new URLSearchParams({ companyId: ws.companyId, branchId: ws.branchId, q, page: '1', limit: '100' }).toString());
+        const data = await apiGetAll<StockItem>('/stock/balances', { companyId: ws.companyId, branchId: ws.branchId, q });
         setStock(data.items.filter((i) => i.isActive));
       }
     } catch (e) {
